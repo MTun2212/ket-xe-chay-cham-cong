@@ -1713,13 +1713,13 @@
   document.getElementById("btnBuyCoffee").addEventListener("click", openCoffeeModal);
   document.getElementById("btnResultCoffee").addEventListener("click", openCoffeeModal);
   document.getElementById("btnOpenCoffeePage").addEventListener("click", () => {
-    const url = (window.GAME_CONFIG && window.GAME_CONFIG.buyMeACoffeeUrl) || "https://buymeacoffee.com/mtun2212";
+    const url = (window.GAME_CONFIG && window.GAME_CONFIG.buyMeACoffeeUrl) || "https://ko-fi.com/manhtun";
     if (!postHostMessage("openExternal:" + url)) {
       window.open(url, "_blank");
     }
   });
   document.getElementById("btnCopyCoffeeLink").addEventListener("click", () => {
-    const url = (window.GAME_CONFIG && window.GAME_CONFIG.buyMeACoffeeUrl) || "https://buymeacoffee.com/mtun2212";
+    const url = (window.GAME_CONFIG && window.GAME_CONFIG.buyMeACoffeeUrl) || "https://ko-fi.com/manhtun";
     const btn = document.getElementById("btnCopyCoffeeLink");
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).catch(() => {});

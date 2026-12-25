@@ -26,7 +26,7 @@ namespace KetXeChayChamCong
     public sealed class GameForm : Form
     {
         private const string PrivacyUrl = "https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html";
-        private const string BuyMeACoffeeUrl = "https://buymeacoffee.com/mtun2212";
+        private const string BuyMeACoffeeUrl = "https://ko-fi.com/manhtun";
 
         private readonly WebView2 _webView;
         private readonly string _webDir;
@@ -210,7 +210,8 @@ namespace KetXeChayChamCong
                     else if (msg.StartsWith("openExternal:", StringComparison.Ordinal))
                     {
                         string target = msg.Substring("openExternal:".Length);
-                        if (target.StartsWith("https://buymeacoffee.com/", StringComparison.OrdinalIgnoreCase) ||
+                        if (target.StartsWith("https://ko-fi.com/", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("https://buymeacoffee.com/", StringComparison.OrdinalIgnoreCase) ||
                             target.StartsWith("https://mtun2212.github.io/", StringComparison.OrdinalIgnoreCase) ||
                             target.StartsWith("https://github.com/MTun2212/", StringComparison.OrdinalIgnoreCase))
                         {
