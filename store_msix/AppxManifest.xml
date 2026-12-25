@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Microsoft Store MSIX Manifest for Kẹt Xe Chạy Chấm Công v1.0.0 (Windows 10/11 x64).
-  Publisher: Tun's Studio (CN=85205427-8857-4A82-A2F9-BEF585C809EE).
-  Note: Before final Partner Center upload, ensure Identity Name matches the exact
-  Package/Identity/Name assigned after reserving the app name in Partner Center.
+  Microsoft Store MSIX Manifest for Kẹt Xe Chạy Chấm Công v1.2.0 (Windows 10/11 x64).
+  Official Partner Center Identity (Store ID: 9N0KGRRPWLJK, Tun's Studio).
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -12,7 +10,7 @@
   IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="TunsStudio.KetXeChayChamCong"
+    Name="TunsStudio.KtXeChyChmCng"
     Publisher="CN=85205427-8857-4A82-A2F9-BEF585C809EE"
     Version="1.2.0.0"
     ProcessorArchitecture="x64" />
