@@ -4,7 +4,7 @@
   and runs a Windows Defender malware scan (`MpCmdRun.exe`).
 #>
 param(
-    [string]$OutputMsix = "..\release\KetXeChayChamCong_v1.0.0_x64.msix"
+    [string]$OutputMsix = "..\release\KetXeChayChamCong_v1.1.0_x64.msix"
 )
 
 $ErrorActionPreference = "Stop"

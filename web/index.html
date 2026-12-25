@@ -10,6 +10,25 @@
   <div id="app">
     <canvas id="gameCanvas" aria-label="Kẹt Xe Chạy Chấm Công Game Canvas"></canvas>
 
+    <!-- CAMERA FLASH OVERLAY (PHẠT NGUỘI) -->
+    <div id="cameraFlash" class="camera-flash hidden"></div>
+
+    <!-- DRAMATIC COMEDY CUT-IN EVENT BANNER (CSGT / ANH XĂM TRỔ) -->
+    <div id="dramaBanner" class="drama-banner hidden">
+      <div class="drama-card" id="dramaCard">
+        <div class="drama-avatar" id="dramaAvatar">🕶️</div>
+        <div class="drama-body">
+          <div class="drama-tag" id="dramaTag">CHẠM TRÁN PHỐ THỊ • -450 ĐIỂM</div>
+          <div class="drama-quote" id="dramaQuote">"MÀY BIẾT BỐ MÀY LÀ AI KHÔNG?!"</div>
+          <div class="drama-sub" id="dramaSub">Dừng xe giải trình! Nhấn SPACE liên tục để xin lỗi đại ca!</div>
+          <div class="drama-action-row">
+            <button class="drama-btn" id="btnDramaEscape">🙏 Nhấn SPACE để xin lỗi! (3)</button>
+            <div class="drama-timer-bar"><div class="drama-timer-fill" id="dramaTimerFill"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- IN-GAME HUD -->
     <header id="hud" class="hud hidden">
       <div class="hud-left">
@@ -21,6 +40,7 @@
         <div class="hud-card hearts-card">
           <span class="hud-label" data-i18n="hudLives">GIÁP BÁNH MÌ</span>
           <div class="hearts-row" id="hudHearts"></div>
+          <span class="hud-sub diff-pill" id="hudDiff">🔥 x1.0</span>
         </div>
       </div>
 
@@ -55,7 +75,10 @@
             <span class="hud-value mono" id="hudScore">0</span>
             <span class="combo-badge hidden" id="hudCombo">x1</span>
           </div>
-          <span class="hud-sub coin-sub">🪙 <span id="hudCoins">0</span></span>
+          <div class="score-sub-row">
+            <span class="hud-sub coin-sub">🪙 <span id="hudCoins">0</span></span>
+            <span class="hud-sub fine-sub hidden" id="hudViolations">📋 0</span>
+          </div>
         </div>
         <div class="hud-actions">
           <button class="icon-btn" id="btnMute" title="Âm thanh / Sound" aria-label="Toggle Sound">🔊</button>
@@ -67,7 +90,7 @@
     <!-- BOTTOM ACTION HINT BAR (IN-GAME) -->
     <div id="controlsHint" class="controls-hint hidden">
       <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> <em data-i18n="hintSteer">Lách xe</em></span>
-      <span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd> <em data-i18n="hintSpeed">Ga / Phanh</em></span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd> <em data-i18n="hintSpeed">Ga / Phanh đèn đỏ</em></span>
       <span><kbd>SPACE</kbd> <em id="hintSpaceLabel" data-i18n="hintHorn">Bấm còi / Nitro</em></span>
       <span><kbd>P</kbd> <em data-i18n="hintPause">Tạm dừng</em></span>
     </div>
@@ -75,7 +98,7 @@
     <!-- MAIN MENU OVERLAY -->
     <section id="menuOverlay" class="overlay">
       <div class="topbar-floating">
-        <div class="studio-pill">Tun's Studio • v1.0.0 • 100% Offline</div>
+        <div class="studio-pill">Tun's Studio • v1.1.0 • 100% Offline</div>
         <div class="topbar-controls">
           <button class="pill-btn" id="btnLang">VI / EN</button>
           <button class="pill-btn" id="btnMenuSound">🔊 <span data-i18n="soundOn">Âm thanh: Bật</span></button>
@@ -95,7 +118,7 @@
             <span class="title-main" data-i18n="titleMain">CHẠY CHẤM CÔNG</span>
           </h1>
           <p class="hero-desc" data-i18n="heroDesc">
-            Lỡ bấm "thêm 5 phút nữa"? Vặn ga lách xe buýt, đọc vị Ninja Lead xi-nhan trái rẽ phải, né ổ gà ngập nước, chụp ly cà phê sữa đá &amp; bánh mì nóng để quẹt vân tay kịp 08:30!
+            Lỡ bấm "thêm 5 phút nữa"? Vặn ga né xe buýt, đọc vị Ninja Lead, tránh leo vỉa hè kẻo dính Camera phạt nguội &amp; CSGT, canh đèn đỏ/vàng, đừng va vào Anh Xăm Trổ đi SH — độ khó tăng theo cấp số nhân!
           </p>
 
           <div class="mode-grid">
@@ -103,7 +126,7 @@
               <div class="mode-icon">⏱️</div>
               <div class="mode-body">
                 <div class="mode-name" data-i18n="modeStoryName">Chạy Chấm Công 08:30</div>
-                <div class="mode-sub" data-i18n="modeStoryDesc">4 chặng 2.5 km • Mưa rào bất chợt • Quẹt vân tay kịp giờ!</div>
+                <div class="mode-sub" data-i18n="modeStoryDesc">4 chặng 2.5 km • Ngã tư đèn đỏ/vàng • Camera phạt nguội • Độ khó cấp số nhân!</div>
               </div>
               <span class="mode-go">▶</span>
             </button>
@@ -111,8 +134,8 @@
             <button class="mode-card" data-mode="endless">
               <div class="mode-icon">🔥</div>
               <div class="mode-body">
-                <div class="mode-name" data-i18n="modeEndlessName">Kẹt Xe Vô Tận</div>
-                <div class="mode-sub" data-i18n="modeEndlessDesc">Đua điểm cao vô hạn • Tốc độ tăng liên tục • Cày xu mở khóa xe</div>
+                <div class="mode-name" data-i18n="modeEndlessName">Kẹt Xe Vô Tận (Cấp Số Nhân)</div>
+                <div class="mode-sub" data-i18n="modeEndlessDesc">Càng chạy càng kẹt khủng khiếp • Đua điểm cao &amp; cày Xu Cà Phê</div>
               </div>
               <span class="mode-go">▶</span>
             </button>
@@ -121,7 +144,7 @@
               <div class="mode-icon">🎄</div>
               <div class="mode-body">
                 <div class="mode-name" data-i18n="modeNoelName">Sáng Noel Vẫn Đi Làm (25/12)</div>
-                <div class="mode-sub" data-i18n="modeNoelDesc">Chế độ đặc biệt: Phố đèn Giáng Sinh, tuyết bay, sếp vẫn gọi họp!</div>
+                <div class="mode-sub" data-i18n="modeNoelDesc">Chế độ đặc biệt: Phố đèn Giáng Sinh, tuyết bay, CSGT &amp; sếp vẫn trực đầy đủ!</div>
               </div>
               <span class="mode-go">▶</span>
             </button>
@@ -129,7 +152,7 @@
 
           <div class="menu-footer-btns">
             <button class="sec-btn" id="btnOpenGarage">🛵 <span data-i18n="garageBtn">Gara Xe</span> (<span id="menuBikeName">Wave Chiến</span>)</button>
-            <button class="sec-btn" id="btnOpenAchievements">🏆 <span data-i18n="achieveBtn">Thành Tựu</span> (<span id="menuAchCount">0/8</span>)</button>
+            <button class="sec-btn" id="btnOpenAchievements">🏆 <span data-i18n="achieveBtn">Thành Tựu</span> (<span id="menuAchCount">0/10</span>)</button>
             <button class="sec-btn" id="btnOpenHowTo">❓ <span data-i18n="howtoBtn">Hướng Dẫn</span></button>
           </div>
         </div>
@@ -160,12 +183,12 @@
             </div>
 
             <div class="legend-box">
-              <div class="legend-title" data-i18n="legendTitle">Cẩm nang sống sót sáng nay</div>
+              <div class="legend-title" data-i18n="legendTitle">Cẩm nang sống sót Nghị định 168</div>
               <ul class="legend-list">
-                <li><span>☕</span><span data-i18n="legCoffee"><strong>Cà Phê Sữa Đá:</strong> Hồi Tỉnh Táo + nạp Nitro Phin (nhấn Space bứt tốc!).</span></li>
-                <li><span>🥖</span><span data-i18n="legBanhMi"><strong>Bánh Mì Nóng:</strong> Hồi +1 Giáp đỡ va quẹt.</span></li>
-                <li><span>🛵</span><span data-i18n="legNinja"><strong>Ninja Lead:</strong> Xi-nhan bên nào hay tạt hướng ngược lại — canh mũi tên cảnh báo!</span></li>
-                <li><span>🚌</span><span data-i18n="legBus"><strong>Xe Buýt &amp; Ổ Gà:</strong> Lách sát sạt để ăn điểm <em>Lách Gắt</em> + combo x4!</span></li>
+                <li><span>🚦</span><span data-i18n="legLight"><strong>Đèn Đỏ / Đèn Vàng:</strong> Giữ <kbd>S</kbd>/<kbd>↓</kbd> dừng đúng vạch ăn +180đ; vượt đèn bị trừ nặng!</span></li>
+                <li><span>📸</span><span data-i18n="legCam"><strong>Leo Vỉa Hè &amp; Phạt Nguội:</strong> Đánh lái lên lề né kẹt xe dễ dính Camera AI chớp 4K &amp; CSGT!</span></li>
+                <li><span>🕶️</span><span data-i18n="legTattoo"><strong>Anh Xăm Trổ Đi SH:</strong> Né gấp! Va quẹt sẽ bị chặn hỏi <em>"Mày biết bố mày là ai không?!"</em></span></li>
+                <li><span>☕</span><span data-i18n="legCoffee"><strong>Cà Phê Sữa Đá &amp; Bánh Mì:</strong> Hồi Tỉnh Táo, Giáp &amp; nạp <em>Nitro Phin</em>!</span></li>
               </ul>
             </div>
           </div>
@@ -213,6 +236,7 @@
           </div>
         </div>
 
+        <div class="result-ticket" id="resultTicket"></div>
         <div class="result-unlock hidden" id="resultUnlock"></div>
 
         <div class="modal-btn-row">
@@ -263,20 +287,20 @@
         </div>
         <div class="howto-body">
           <div class="howto-item">
-            <strong>🎮 <span data-i18n="htCtrlTitle">Điều khiển (Bàn phím hoặc Chuột/Cảm ứng)</span></strong>
-            <p data-i18n="htCtrlDesc">Dùng phím mũi tên hoặc A/D/W/S để đánh lái, vặn ga và phanh. Hoặc kéo trực tiếp chuột/ngón tay trên đường để lách xe mượt mà.</p>
+            <strong>🚦 <span data-i18n="htLightTitle">Ngã tư Đèn Đỏ / Đèn Vàng &amp; Camera Phạt Nguội</span></strong>
+            <p data-i18n="htLightDesc">Thấy đèn Vàng/Đỏ hãy giữ S hoặc ↓ để phanh nhẹ trước vạch trắng — vừa nhận +180 điểm gương mẫu, vừa không bị trừ điểm hay dính Camera AI phạt nguội và chốt CSGT!</p>
           </div>
           <div class="howto-item">
-            <strong>📣 <span data-i18n="htHornTitle">Còi xe &amp; Nitro Phin (Phím Space)</span></strong>
-            <p data-i18n="htHornDesc">Nhấn Space để bấm còi "Bíp Bíp!" cảnh báo xe trước. Khi thanh Nitro Phin đầy 100%, nhấn Space để bật chế độ Bứt Tốc Bất Tử xuyên qua kẹt xe!</p>
+            <strong>🚶‍♂️ <span data-i18n="htCurbTitle">Leo Vỉa Hè &amp; Anh Xăm Trổ Đi SH</span></strong>
+            <p data-i18n="htCurbDesc">Bạn có thể lách lên vỉa hè lúc kẹt cứng nhưng sẽ bị trừ điểm liên tục &amp; dễ dính phạt nguội. Đặc biệt né Anh Xăm Trổ đi SH — nếu va quẹt phải nhấn SPACE liên tục để "xin lỗi đại ca" thoát thân!</p>
+          </div>
+          <div class="howto-item">
+            <strong>📈 <span data-i18n="htExpTitle">Độ khó tăng theo cấp số nhân</span></strong>
+            <p data-i18n="htExpDesc">Càng chạy xa, lưu lượng xe, tốc độ, Shipper xem map, Ninja Lead, Boss Chó Vàng chạy ngang đường và chốt CSGT tăng lên theo cấp số nhân. Tích Nitro Phin (Space) để bứt tốc đúng lúc!</p>
           </div>
           <div class="howto-item">
             <strong>☕ <span data-i18n="htAlertTitle">Đừng để ngủ gật giữa đường!</span></strong>
-            <p data-i18n="htAlertDesc">Độ Tỉnh Táo giảm dần theo thời gian và khi dẫm ổ gà. Ăn Cà Phê Sữa Đá và thực hiện pha Lách Gắt sát xe khác để luôn tỉnh táo.</p>
-          </div>
-          <div class="howto-item">
-            <strong>⏱️ <span data-i18n="htWinTitle">Mục tiêu chấm công 08:30</span></strong>
-            <p data-i18n="htWinDesc">Hoàn thành đủ 2.5 km trước khi đồng hồ điểm 08:30 để không bị trừ lương chuyên cần. Đi càng nhanh càng ăn điểm cao!</p>
+            <p data-i18n="htAlertDesc">Ăn Cà Phê Sữa Đá hồi Tỉnh Táo + nạp Nitro; ăn Bánh Mì hồi Giáp; lách sát xe khác kiếm điểm Lách Gắt x4!</p>
           </div>
         </div>
         <div class="modal-btn-row">
@@ -293,7 +317,7 @@
           <button class="close-btn" data-close="privacyOverlay">✕</button>
         </div>
         <div class="howto-body">
-          <p data-i18n="privP1"><strong>Kẹt Xe Chạy Chấm Công v1.0.0</strong> do <strong>Tun's Studio</strong> phát triển — 100% miễn phí, không quảng cáo, không nạp tiền trong ứng dụng, không yêu cầu tài khoản.</p>
+          <p data-i18n="privP1"><strong>Kẹt Xe Chạy Chấm Công v1.1.0</strong> do <strong>Tun's Studio</strong> phát triển — 100% miễn phí, không quảng cáo, không nạp tiền trong ứng dụng, không yêu cầu tài khoản.</p>
           <p data-i18n="privP2"><strong>Hoạt động Offline 100% &amp; Zero Telemetry:</strong> Trò chơi không thu thập thông tin cá nhân, không theo dõi hành vi, không kết nối máy chủ bên ngoài.</p>
           <p data-i18n="privP3"><strong>Dữ liệu lưu cục bộ:</strong> Điểm cao, Xu Cà Phê, xe đã mở khóa và thành tựu chỉ được lưu trên máy của bạn trong thư mục người dùng Windows (<code>%LOCALAPPDATA%\KetXeChayChamCong\</code>).</p>
           <p class="small-muted">Third-party notice: Uses Microsoft Edge WebView2 Runtime SDK (BSD-style license). Audio &amp; artwork generated natively offline.</p>

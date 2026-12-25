@@ -1,4 +1,4 @@
-/* Kẹt Xe Chạy Chấm Công — Core 60 FPS Game Engine & UI Controller */
+/* Kẹt Xe Chạy Chấm Công v1.1.0 — Core 60 FPS Engine + VN Traffic Comedy Scenarios + Exponential Difficulty */
 (function () {
   "use strict";
 
@@ -14,6 +14,8 @@
   const ACH_REWARDS = {
     first_ontime: 30,
     rank_s: 50,
+    citizen_168: 60,
+    escape_tattoo: 50,
     coffee_addict: 30,
     silk_driver: 40,
     noel_worker: 50,
@@ -29,7 +31,7 @@
       coins: 0,
       bestScore: 0,
       onTimeCount: 0,
-      bestCheckInSeconds: null, // seconds after 08:00 (lower = faster!)
+      bestCheckInSeconds: null,
       totalNearMiss: 0,
       selectedBike: "wave",
       unlockedBikes: ["wave"],
@@ -41,17 +43,14 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultSave();
-      const parsed = JSON.parse(raw);
-      return Object.assign(defaultSave(), parsed);
+      return Object.assign(defaultSave(), JSON.parse(raw));
     } catch {
       return defaultSave();
     }
   }
 
   function persistSave() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
-    } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch {}
   }
 
   let save = loadSave();
@@ -59,6 +58,16 @@
   // DOM references
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+
+  const cameraFlash = document.getElementById("cameraFlash");
+  const dramaBanner = document.getElementById("dramaBanner");
+  const dramaCard = document.getElementById("dramaCard");
+  const dramaAvatar = document.getElementById("dramaAvatar");
+  const dramaTag = document.getElementById("dramaTag");
+  const dramaQuote = document.getElementById("dramaQuote");
+  const dramaSub = document.getElementById("dramaSub");
+  const btnDramaEscape = document.getElementById("btnDramaEscape");
+  const dramaTimerFill = document.getElementById("dramaTimerFill");
 
   const hud = document.getElementById("hud");
   const controlsHint = document.getElementById("controlsHint");
@@ -74,6 +83,7 @@
   const clockCard = document.getElementById("clockCard");
   const hudDeadline = document.getElementById("hudDeadline");
   const hudHearts = document.getElementById("hudHearts");
+  const hudDiff = document.getElementById("hudDiff");
   const hudStageName = document.getElementById("hudStageName");
   const hudDistance = document.getElementById("hudDistance");
   const hudProgressFill = document.getElementById("hudProgressFill");
@@ -84,12 +94,13 @@
   const hudScore = document.getElementById("hudScore");
   const hudCombo = document.getElementById("hudCombo");
   const hudCoins = document.getElementById("hudCoins");
+  const hudViolations = document.getElementById("hudViolations");
   const hintSpaceLabel = document.getElementById("hintSpaceLabel");
 
   // Layout & viewport
   let W = window.innerWidth;
   let H = window.innerHeight;
-  let road = { left: 260, right: 940, width: 680, laneCount: 5, laneW: 136 };
+  let road = { left: 260, right: 940, width: 680, laneCount: 5, laneW: 136, curbAllowance: 64 };
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -99,17 +110,21 @@
     canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const roadW = Math.min(Math.max(W * 0.56, 460), 740);
+    const roadW = Math.min(Math.max(W * 0.54, 460), 720);
     const left = (W - roadW) / 2;
+    const curbAllowance = Math.min(64, Math.max(38, left - 26));
     road = {
       left,
       right: left + roadW,
       width: roadW,
       laneCount: 5,
-      laneW: roadW / 5
+      laneW: roadW / 5,
+      curbAllowance
     };
     if (game.player) {
-      game.player.x = Math.max(road.left + 26, Math.min(road.right - 26, game.player.x));
+      const minX = road.left - road.curbAllowance;
+      const maxX = road.right + road.curbAllowance;
+      game.player.x = Math.max(minX, Math.min(maxX, game.player.x));
       game.player.y = H - 120;
     }
   }
@@ -119,17 +134,29 @@
   let pointerActive = false;
   let pointerTargetX = null;
 
-  // Game runtime state
+  function freshViolations() {
+    return {
+      sidewalk: 0,
+      yellow: 0,
+      red: 0,
+      camera: 0,
+      police: 0,
+      tattoo: 0,
+      pointsLost: 0,
+      fineVnd: 0
+    };
+  }
+
+  // Runtime state
   const game = {
     state: "menu", // menu | playing | paused | result
-    mode: "story", // story | endless | noel
+    mode: "story",
     time: 0,
     scrollY: 0,
     distanceM: 0,
     targetDistanceM: 2500,
-    clockSeconds: 5 * 60, // starts at 08:05:00 (300s after 08:00)
-    deadlineSeconds: 30 * 60, // 08:30:00 (1800s after 08:00)
-    baseSpeed: 390,
+    clockSeconds: 5 * 60,
+    deadlineSeconds: 30 * 60,
     speed: 390,
     score: 0,
     coinsRun: 0,
@@ -138,7 +165,7 @@
     lives: 3,
     maxLives: 3,
     alertness: 100,
-    nitro: 35,
+    nitro: 30,
     nitroActive: false,
     nitroTimer: 0,
     stageIdx: 0,
@@ -148,13 +175,23 @@
     hornCooldown: 0,
     spawnTimer: 0,
     itemTimer: 0,
+    eventTimer: 0, // spawns intersections, speed cameras, CSGT checkpoints, dog crossings
     urgentNotified: false,
     nearMissCount: 0,
     coffeesRun: 0,
     potholesHit: 0,
+    onSidewalk: false,
+    sidewalkTime: 0,
+    sidewalkCamTriggered: false,
+    recentViolationTimer: 0, // CSGT flags you if you violated recently!
+    violations: freshViolations(),
+    drama: null, // { type: "police"|"tattoo", timer, maxTimer, tapsLeft }
     finishY: null,
     player: null,
     obstacles: [],
+    intersections: [],
+    speedCameras: [],
+    checkpoints: [],
     items: [],
     particles: [],
     popups: [],
@@ -169,6 +206,16 @@
 
   function getSelectedBikeSpec() {
     return BIKE_SPECS.find((b) => b.id === save.selectedBike) || BIKE_SPECS[0];
+  }
+
+  /* ===== EXPONENTIAL DIFFICULTY CURVE (CẤP SỐ NHÂN) =====
+     D(km) = 1.0 + 0.35 * (e^(0.72 * km) - 1)
+     0.0 km -> 1.00x | 1.0 km -> 1.37x | 2.0 km -> 2.13x | 2.5 km -> 2.77x | 3.5 km -> 5.00x
+  */
+  function getDifficulty() {
+    const km = game.distanceM / 1000;
+    const raw = 1.0 + 0.35 * (Math.exp(0.72 * km) - 1);
+    return Math.min(6.0, raw);
   }
 
   function formatClock(secAfter8) {
@@ -199,7 +246,7 @@
   }
 
   function spawnPopup(x, y, text, color = "#fde047", scale = 1.0) {
-    game.popups.push({ x, y, text, color, scale, life: 1.05, maxLife: 1.05 });
+    game.popups.push({ x, y, text, color, scale, life: 1.15, maxLife: 1.15 });
   }
 
   function spawnParticles(x, y, color, count = 12, speed = 140) {
@@ -218,25 +265,105 @@
     }
   }
 
+  function triggerCameraFlash() {
+    cameraFlash.classList.remove("hidden");
+    // Restart animation cleanly
+    void cameraFlash.offsetWidth;
+    setTimeout(() => cameraFlash.classList.add("hidden"), 430);
+  }
+
+  function applyPenalty(kind, scoreDeduct, fineVnd, popupText, tickerText) {
+    game.score = Math.max(0, game.score - scoreDeduct);
+    game.combo = 1;
+    game.comboTimer = 0;
+    game.recentViolationTimer = 7.5;
+    if (game.violations[kind] !== undefined) game.violations[kind]++;
+    game.violations.pointsLost += scoreDeduct;
+    game.violations.fineVnd += fineVnd;
+    if (popupText && game.player) {
+      spawnPopup(game.player.x, game.player.y - 54, popupText, "#f87171", 1.12);
+    }
+    if (tickerText) showTicker(tickerText, 4.0);
+  }
+
+  function triggerCameraFine(reasonTicker) {
+    triggerCameraFlash();
+    window.soundEngine.playCameraFlash();
+    game.shake = 6;
+    applyPenalty("camera", 300, 5000000, t().popups.cameraFine, reasonTicker || t().tickers.speedCam);
+  }
+
+  function startDrama(type) {
+    const d = t().drama;
+    const isTattoo = type === "tattoo";
+    const quotes = isTattoo ? d.tattooQuotes : d.policeQuotes;
+    const quote = quotes[Math.floor(Math.random() * quotes.length)];
+
+    game.drama = {
+      type,
+      timer: isTattoo ? 3.2 : 2.6,
+      maxTimer: isTattoo ? 3.2 : 2.6,
+      tapsLeft: isTattoo ? 3 : 2
+    };
+    game.speed = 0;
+    game.shake = 12;
+
+    if (isTattoo) {
+      window.soundEngine.playTattooDrama();
+      applyPenalty("tattoo", 450, 0, null, null);
+    } else {
+      window.soundEngine.playWhistle();
+      applyPenalty("police", 400, 4000000, null, null);
+    }
+
+    dramaCard.classList.remove("police", "tattoo");
+    dramaCard.classList.add(isTattoo ? "tattoo" : "police");
+    dramaAvatar.textContent = isTattoo ? "🕶️" : "👮‍♂️";
+    dramaTag.textContent = isTattoo ? d.tattooTag : d.policeTag;
+    dramaQuote.textContent = quote;
+    dramaSub.textContent = isTattoo ? d.tattooSub : d.policeSub;
+    updateDramaButton();
+    dramaBanner.classList.remove("hidden");
+  }
+
+  function updateDramaButton() {
+    if (!game.drama) return;
+    const d = t().drama;
+    const base = game.drama.type === "tattoo" ? d.tattooBtn : d.policeBtn;
+    btnDramaEscape.textContent = `${base} (${game.drama.tapsLeft})`;
+  }
+
+  function tapDramaEscape() {
+    if (!game.drama) return;
+    game.drama.tapsLeft--;
+    game.drama.timer = Math.max(0, game.drama.timer - 0.7);
+    window.soundEngine.playHorn();
+    if (game.drama.tapsLeft <= 0) {
+      const wasTattoo = game.drama.type === "tattoo";
+      endDrama();
+      if (wasTattoo && game.player) {
+        spawnPopup(game.player.x, game.player.y - 52, t().popups.sorryTattoo, "#fde047", 1.1);
+      }
+    } else {
+      updateDramaButton();
+    }
+  }
+
+  function endDrama() {
+    game.drama = null;
+    dramaBanner.classList.add("hidden");
+    if (game.player) game.player.invuln = 1.8;
+    game.speed = 320;
+  }
+
   function resetAmbientWeather() {
     game.rainDrops = [];
     for (let i = 0; i < 110; i++) {
-      game.rainDrops.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        len: 14 + Math.random() * 14,
-        sp: 620 + Math.random() * 320
-      });
+      game.rainDrops.push({ x: Math.random() * W, y: Math.random() * H, len: 14 + Math.random() * 14, sp: 620 + Math.random() * 320 });
     }
     game.snowFlakes = [];
     for (let i = 0; i < 70; i++) {
-      game.snowFlakes.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        r: 1.5 + Math.random() * 2.8,
-        sp: 55 + Math.random() * 65,
-        drift: (Math.random() - 0.5) * 40
-      });
+      game.snowFlakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1.5 + Math.random() * 2.8, sp: 55 + Math.random() * 65, drift: (Math.random() - 0.5) * 40 });
     }
   }
 
@@ -245,8 +372,8 @@
     game.state = "playing";
     game.distanceM = 0;
     game.targetDistanceM = 2500;
-    game.clockSeconds = 5 * 60; // 08:05
-    game.deadlineSeconds = 30 * 60; // 08:30
+    game.clockSeconds = 5 * 60;
+    game.deadlineSeconds = 30 * 60;
     game.score = 0;
     game.coinsRun = 0;
     game.combo = 1;
@@ -262,14 +389,25 @@
     game.targetRain = mode === "noel" ? 0.12 : 0;
     game.shake = 0;
     game.hornCooldown = 0;
-    game.spawnTimer = 0.6;
+    game.spawnTimer = 0.65;
     game.itemTimer = 1.6;
+    game.eventTimer = 5.2;
     game.urgentNotified = false;
     game.nearMissCount = 0;
     game.coffeesRun = 0;
     game.potholesHit = 0;
+    game.onSidewalk = false;
+    game.sidewalkTime = 0;
+    game.sidewalkCamTriggered = false;
+    game.recentViolationTimer = 0;
+    game.violations = freshViolations();
+    game.drama = null;
+    dramaBanner.classList.add("hidden");
     game.finishY = null;
     game.obstacles = [];
+    game.intersections = [];
+    game.speedCameras = [];
+    game.checkpoints = [];
     game.items = [];
     game.particles = [];
     game.popups = [];
@@ -291,12 +429,7 @@
     hud.classList.remove("hidden");
     controlsHint.classList.remove("hidden");
     clockCard.classList.remove("urgent");
-
-    if (mode === "endless") {
-      hudDeadline.textContent = t().hudEndlessSub;
-    } else {
-      hudDeadline.textContent = t().hudDeadline;
-    }
+    hudDeadline.textContent = mode === "endless" ? t().hudEndlessSub : t().hudDeadline;
 
     showTicker(mode === "noel" ? t().tickers.noelStart : t().tickers.start, 4.6);
     window.soundEngine.setMuted(save.muted);
@@ -306,8 +439,12 @@
 
   function triggerHornOrNitro() {
     if (game.state !== "playing") return;
-    const spec = game.player.bikeDef;
+    if (game.drama) {
+      tapDramaEscape();
+      return;
+    }
 
+    const spec = game.player.bikeDef;
     if (game.nitro >= 100 && !game.nitroActive) {
       game.nitro = 0;
       game.nitroActive = true;
@@ -322,97 +459,151 @@
     }
 
     if (game.hornCooldown <= 0) {
-      game.hornCooldown = 1.15;
+      game.hornCooldown = 1.1;
       window.soundEngine.playHorn();
       const lines = t().popups.horn;
-      const line = lines[Math.floor(Math.random() * lines.length)];
-      spawnPopup(game.player.x, game.player.y - 46, "📣 " + line, "#38bdf8", 0.95);
-
-      // Honking forces nearby Ninja Lead ahead to reveal their swerve direction early!
+      spawnPopup(game.player.x, game.player.y - 46, "📣 " + lines[Math.floor(Math.random() * lines.length)], "#38bdf8", 0.95);
       for (const o of game.obstacles) {
-        if (o.type === "ninja" && o.y < game.player.y && game.player.y - o.y < 360) {
+        if (o.type === "ninja" && o.y < game.player.y && game.player.y - o.y < 380) {
           o.telegraphTimer = Math.max(o.telegraphTimer, 0.95);
         }
       }
     }
   }
 
-  function spawnWave() {
-    const progress = game.mode === "endless"
-      ? Math.min(1.3, game.distanceM / 4500)
-      : game.distanceM / game.targetDistanceM;
+  function spawnSpecialScenario() {
+    const D = getDifficulty();
+    const roll = Math.random();
 
+    if (roll < 0.36) {
+      // SCENARIO #2 & #3: Full Intersection Traffic Light (starts Green or Yellow so player gets fair reaction time!)
+      const startPhase = Math.random() < 0.55 ? "yellow" : "red";
+      game.intersections.push({
+        y: -110,
+        phase: startPhase,
+        timer: startPhase === "yellow" ? 1.75 : 2.35,
+        hasCamera: D > 1.25 && Math.random() < 0.65,
+        hasPolice: D > 1.3 && Math.random() < 0.4,
+        resolved: false,
+        stoppedCleanly: false
+      });
+    } else if (roll < 0.60) {
+      // SCENARIO #4: Standalone AI Speed Camera ("Phạt Nguội")
+      game.speedCameras.push({
+        y: -80,
+        triggered: false
+      });
+    } else if (roll < 0.82) {
+      // SCENARIO #5: Chốt CSGT on Left or Right edge lane!
+      const side = Math.random() < 0.5 ? "left" : "right";
+      const lane = side === "left" ? 0 : 4;
+      game.checkpoints.push({
+        side,
+        lane,
+        x: laneCenter(lane),
+        y: -110,
+        w: 68,
+        h: 76,
+        triggered: false
+      });
+    } else {
+      // BONUS #9: Boss Chó Vàng dashing horizontally across road!
+      const fromLeft = Math.random() < 0.5;
+      window.soundEngine.playDogBark();
+      showTicker(t().tickers.dogCross, 2.5);
+      game.obstacles.push({
+        type: "dog",
+        lane: -1,
+        x: fromLeft ? road.left - 36 : road.right + 36,
+        y: H * 0.24,
+        vx: (fromLeft ? 1 : -1) * (205 + D * 35),
+        w: 38,
+        h: 22,
+        relSpeed: 185,
+        passed: false
+      });
+    }
+  }
+
+  function spawnWave() {
+    const D = getDifficulty();
     const lanes = [0, 1, 2, 3, 4];
-    // Shuffle lanes
     for (let i = lanes.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
     }
 
-    // Never block all 5 lanes! Always guarantee at least 2 open lanes for fair, thrilling weaving
-    const maxObstacles = progress > 0.55 ? 3 : progress > 0.2 ? 2 : 2;
-    const count = Math.random() < 0.45 ? Math.max(1, maxObstacles - 1) : maxObstacles;
-
-    // Occasional intersection red-light row (leaves 2 open lanes clearly!)
-    if (progress > 0.22 && Math.random() < 0.11) {
-      const open1 = Math.floor(Math.random() * 5);
-      const open2 = (open1 + 2) % 5;
-      for (let ln = 0; ln < 5; ln++) {
-        if (ln === open1 || ln === open2) continue;
-        game.obstacles.push({
-          type: "redlight",
-          lane: ln,
-          x: laneCenter(ln),
-          y: -60,
-          w: road.laneW * 0.78,
-          h: 28,
-          relSpeed: 0,
-          passed: false
-        });
-      }
-      return;
-    }
+    // Exponentially denser waves, ALWAYS leaving >= 1 navigable road lane!
+    const maxObs = D >= 2.6 ? 4 : D >= 1.55 ? 3 : 2;
+    const minObs = D >= 2.0 ? 2 : 1;
+    const count = minObs + Math.floor(Math.random() * (maxObs - minObs + 1));
 
     for (let k = 0; k < count; k++) {
       const ln = lanes[k];
       const r = Math.random();
       let o;
 
-      if (r < 0.22) {
-        // City Bus #19
+      if (r < 0.19) {
         o = {
           type: "bus",
           lane: ln,
           x: laneCenter(ln),
-          y: -140 - k * 45,
+          y: -145 - k * 42,
           w: Math.min(road.laneW * 0.76, 78),
           h: 158,
-          relSpeed: 125 + Math.random() * 35,
+          relSpeed: 120 + Math.random() * 35,
           passed: false
         };
-      } else if (r < 0.46) {
-        // Ninja Lead! Blinks one way, swerves the opposite!
-        let swerveDir = ln === 0 ? 1 : ln === 4 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+      } else if (r < 0.40) {
+        // Ninja Lead
+        const swerveDir = ln === 0 ? 1 : ln === 4 ? -1 : (Math.random() < 0.5 ? -1 : 1);
         const colors = ["#f472b6", "#c084fc", "#2dd4bf", "#fb7185"];
         o = {
           type: "ninja",
           lane: ln,
           targetLane: ln + swerveDir,
           x: laneCenter(ln),
-          y: -90 - k * 55,
+          y: -90 - k * 50,
           w: 40,
           h: 66,
           color: colors[Math.floor(Math.random() * colors.length)],
-          relSpeed: 165 + Math.random() * 35,
-          blinkerSide: -swerveDir, // Iconic wrong-side blinker!
+          relSpeed: 160 + Math.random() * 35,
+          blinkerSide: -swerveDir,
           swerveDir,
           swerveDone: false,
           telegraphTimer: 0,
           swerveTilt: 0,
           passed: false
         };
-      } else if (r < 0.65 || (game.rainIntensity > 0.35 && r < 0.74)) {
-        // Flooded Pothole
+      } else if (r < 0.54 && D >= 1.12) {
+        // SCENARIO #6: Anh Xăm Trổ đi SH!
+        o = {
+          type: "tattoo",
+          lane: ln,
+          x: laneCenter(ln),
+          y: -100 - k * 48,
+          w: 44,
+          h: 72,
+          relSpeed: 175 + Math.random() * 30,
+          passed: false
+        };
+      } else if (r < 0.67) {
+        // BONUS #8: Shipper Công Nghệ vừa chạy vừa xem map!
+        o = {
+          type: "shipper",
+          lane: ln,
+          x: laneCenter(ln),
+          y: -95 - k * 45,
+          w: 40,
+          h: 66,
+          color: Math.random() < 0.5 ? "#22c55e" : "#f97316",
+          relSpeed: 150 + Math.random() * 30,
+          driftPhase: Math.random() * 6,
+          baseX: laneCenter(ln),
+          swerveTilt: 0,
+          passed: false
+        };
+      } else if (r < 0.80 || (game.rainIntensity > 0.35 && r < 0.85)) {
         o = {
           type: "pothole",
           lane: ln,
@@ -424,8 +615,7 @@
           phase: Math.random() * 3,
           passed: false
         };
-      } else if (r < 0.8) {
-        // Cargo Tricycle (Xe Ba Gác)
+      } else if (r < 0.90) {
         o = {
           type: "bagac",
           lane: ln,
@@ -437,7 +627,6 @@
           passed: false
         };
       } else {
-        // City Sedan / Taxi
         const carColors = ["#e2e8f0", "#93c5fd", "#cbd5e1", "#fde047", "#fca5a5"];
         const c = carColors[Math.floor(Math.random() * carColors.length)];
         o = {
@@ -449,13 +638,13 @@
           h: 108,
           color: c,
           isTaxi: c === "#fde047",
-          relSpeed: 165 + Math.random() * 45,
+          relSpeed: 165 + Math.random() * 40,
+          braking: false,
           passed: false
         };
       }
 
-      // Avoid immediate vertical overlap in same lane
-      const overlap = game.obstacles.some((ex) => ex.lane === ln && Math.abs(ex.y - o.y) < 160);
+      const overlap = game.obstacles.some((ex) => ex.lane === ln && Math.abs(ex.y - o.y) < 165);
       if (!overlap) game.obstacles.push(o);
     }
   }
@@ -463,32 +652,21 @@
   function spawnItem() {
     const ln = Math.floor(Math.random() * 5);
     const x = laneCenter(ln);
-    // Avoid spawning right on top of a vehicle
     const blocked = game.obstacles.some((o) => Math.abs(o.x - x) < 42 && o.y < 80 && o.y > -120);
     if (blocked) return;
 
     const r = Math.random();
     let type = "coffee";
-    if (game.lives < game.maxLives && r < 0.28) {
-      type = "banhmi";
-    } else if (r < 0.16) {
-      type = "banhmi";
-    } else if (r < 0.3) {
-      type = "greenwave";
-    }
+    if (game.lives < game.maxLives && r < 0.28) type = "banhmi";
+    else if (r < 0.16) type = "banhmi";
+    else if (r < 0.30) type = "greenwave";
 
-    game.items.push({
-      type,
-      x,
-      y: -50,
-      r: 22,
-      phase: Math.random() * 6
-    });
+    game.items.push({ type, x, y: -50, r: 22, phase: Math.random() * 6 });
   }
 
   function updateStageAndWeather(dt) {
     if (game.mode === "endless") {
-      const lvl = Math.floor(game.distanceM / 900);
+      const lvl = Math.floor(game.distanceM / 800);
       game.stageIdx = lvl;
       game.targetRain = (lvl % 3 === 2) ? 0.82 : 0;
     } else {
@@ -497,15 +675,13 @@
       if (newStage !== game.stageIdx) {
         game.stageIdx = newStage;
         const tk = t().tickers;
-        if (newStage === 1) showTicker(tk.stage2, 3.8);
+        if (newStage === 1) showTicker(tk.stage2, 4.0);
         if (newStage === 2) showTicker(game.mode === "noel" ? tk.noelStage3 : tk.stage3, 4.2);
         if (newStage === 3) showTicker(tk.stage4, 4.2);
       }
-      if (game.mode === "noel") {
-        game.targetRain = game.stageIdx === 2 ? 0.45 : 0.12;
-      } else {
-        game.targetRain = game.stageIdx === 2 ? 0.9 : game.stageIdx === 3 ? 0.3 : 0;
-      }
+      game.targetRain = game.mode === "noel"
+        ? (game.stageIdx === 2 ? 0.45 : 0.12)
+        : (game.stageIdx === 2 ? 0.9 : game.stageIdx === 3 ? 0.3 : 0);
     }
     game.rainIntensity += (game.targetRain - game.rainIntensity) * Math.min(1, dt * 1.4);
   }
@@ -513,15 +689,32 @@
   function updatePlaying(dt) {
     const p = game.player;
     const spec = p.bikeDef;
+    const D = getDifficulty();
 
     game.time += dt;
     if (game.hornCooldown > 0) game.hornCooldown -= dt;
     if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 24);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+    if (game.recentViolationTimer > 0) game.recentViolationTimer = Math.max(0, game.recentViolationTimer - dt);
 
     if (game.tickerTimer > 0) {
       game.tickerTimer -= dt;
       if (game.tickerTimer <= 0) newsTicker.classList.add("hidden");
+    }
+
+    // Active comedy standoff freeze (CSGT or Anh Xăm Trổ): clock STILL ticks (painful!)
+    if (game.drama) {
+      game.clockSeconds += dt * (game.mode === "endless" ? 12 : 18.2);
+      game.drama.timer -= dt;
+      dramaTimerFill.style.width = Math.max(0, (game.drama.timer / game.drama.maxTimer) * 100) + "%";
+      if (game.mode !== "endless" && game.clockSeconds >= game.deadlineSeconds) {
+        endDrama();
+        finishRun(false, "late");
+        return;
+      }
+      if (game.drama.timer <= 0) endDrama();
+      updateHud();
+      return;
     }
 
     // Nitro handling
@@ -533,27 +726,21 @@
       }
     }
 
-    // Combo decay
     if (game.comboTimer > 0) {
       game.comboTimer -= dt;
       if (game.comboTimer <= 0) game.combo = 1;
     }
 
-    // Speed control
-    const progressFactor = game.mode === "endless"
-      ? Math.min(1.55, 1 + game.distanceM / 6000)
-      : 1 + (game.distanceM / game.targetDistanceM) * 0.32;
-
-    let desiredSpeed = 405 * spec.speedMul * progressFactor;
+    // Exponential speed progression!
+    let desiredSpeed = Math.min(840, 395 * spec.speedMul * (1 + 0.24 * (D - 1)));
     if (keys.up) desiredSpeed *= 1.24;
-    if (keys.down) desiredSpeed *= 0.66;
+    if (keys.down) desiredSpeed *= 0.22; // Strong brake so player can stop cleanly at Red/Yellow lights!
     if (game.alertness < 25) desiredSpeed *= 0.82;
-    if (game.nitroActive) desiredSpeed = 760 * spec.speedMul;
+    if (game.nitroActive) desiredSpeed = Math.min(920, 740 * spec.speedMul * (1 + 0.08 * (D - 1)));
 
-    game.speed += (desiredSpeed - game.speed) * Math.min(1, dt * 6.5);
+    game.speed += (desiredSpeed - game.speed) * Math.min(1, dt * (keys.down ? 11 : 6.5));
     game.scrollY += game.speed * dt;
 
-    // Distance & Morning Clock (1 real second ≈ 18.5 morning seconds → 25 min deadline ≈ 81 real seconds!)
     const metersDelta = (game.speed / 12.2) * dt;
     game.distanceM += metersDelta;
     game.score += metersDelta * 1.25 * game.combo * (keys.up || game.nitroActive ? 1.3 : 1);
@@ -573,9 +760,8 @@
       game.clockSeconds += dt * 12;
     }
 
-    // Alertness gentle drain (morning drowsiness!)
     if (!game.nitroActive) {
-      const drain = (game.rainIntensity > 0.4 ? 3.9 : 3.0) * dt;
+      const drain = (game.rainIntensity > 0.4 ? 3.8 : 2.9) * dt;
       game.alertness = Math.max(0, game.alertness - drain);
       if (game.alertness <= 0) {
         finishRun(false, "sleep");
@@ -583,12 +769,11 @@
       }
     }
 
-    // Steering physics (keyboard + optional mouse/touch drag)
-    const steerPower = 480 * spec.steerMul * (game.rainIntensity > 0.45 ? 0.92 : 1.0);
+    // Steering (now allows riding onto left/right sidewalk up to curbAllowance!)
+    const steerPower = 490 * spec.steerMul * (game.rainIntensity > 0.45 ? 0.92 : 1.0);
     let targetVx = 0;
     if (keys.left) targetVx -= steerPower;
     if (keys.right) targetVx += steerPower;
-
     if (pointerActive && pointerTargetX !== null && !keys.left && !keys.right) {
       const dx = pointerTargetX - p.x;
       targetVx = Math.max(-steerPower * 1.15, Math.min(steerPower * 1.15, dx * 8.5));
@@ -596,12 +781,38 @@
 
     p.vx += (targetVx - p.vx) * Math.min(1, dt * 14);
     p.x += p.vx * dt;
-    const margin = p.w * 0.55 + 10;
-    if (p.x < road.left + margin) { p.x = road.left + margin; p.vx = 0; }
-    if (p.x > road.right - margin) { p.x = road.right - margin; p.vx = 0; }
+    const minX = road.left - road.curbAllowance + 12;
+    const maxX = road.right + road.curbAllowance - 12;
+    if (p.x < minX) { p.x = minX; p.vx = 0; }
+    if (p.x > maxX) { p.x = maxX; p.vx = 0; }
     p.tilt = (p.vx / 520) * 0.22;
 
-    // Road exhaust / wet spray particles
+    // ===== SCENARIO #1: LEO VỈA HÈ (SIDEWALK RIDING) =====
+    const currentlyOnSidewalk = (p.x < road.left - 2) || (p.x > road.right + 2);
+    if (currentlyOnSidewalk) {
+      if (!game.onSidewalk) {
+        game.onSidewalk = true;
+        game.sidewalkTime = 0;
+        game.sidewalkCamTriggered = false;
+        game.shake = 5;
+        window.soundEngine.playPenaltyBuzzer();
+        applyPenalty("sidewalk", 120, 5000000, t().popups.sidewalk, t().tickers.sidewalk);
+      } else {
+        game.sidewalkTime += dt;
+        game.score = Math.max(0, game.score - 85 * dt);
+        game.recentViolationTimer = Math.max(game.recentViolationTimer, 6.5);
+        // Stay on sidewalk > 0.8s -> AI Camera catches you!
+        if (game.sidewalkTime > 0.85 && !game.sidewalkCamTriggered) {
+          game.sidewalkCamTriggered = true;
+          triggerCameraFine(t().tickers.speedCam);
+        }
+      }
+    } else {
+      game.onSidewalk = false;
+      game.sidewalkTime = 0;
+    }
+
+    // Exhaust particles
     if (Math.random() < (game.nitroActive ? 0.85 : 0.35)) {
       game.particles.push({
         x: p.x + (Math.random() - 0.5) * 10,
@@ -617,7 +828,7 @@
 
     updateStageAndWeather(dt);
 
-    // Finish gate spawn for Story / Noel mode
+    // Finish gate
     if (game.mode !== "endless" && game.finishY === null && game.distanceM >= game.targetDistanceM - 95) {
       game.finishY = -120;
     }
@@ -629,35 +840,142 @@
       }
     }
 
-    // Spawning traffic & collectibles (pause spawning right before finish gate)
+    // Exponentially accelerating spawning!
     if (game.finishY === null) {
       game.spawnTimer -= dt;
       if (game.spawnTimer <= 0) {
         spawnWave();
-        const baseInterval = game.mode === "endless"
-          ? Math.max(0.56, 1.15 - game.distanceM / 9500)
-          : Math.max(0.68, 1.15 - (game.distanceM / game.targetDistanceM) * 0.36);
-        game.spawnTimer = baseInterval * (0.85 + Math.random() * 0.3);
+        const interval = Math.max(0.36, 1.15 / (1 + 0.52 * (D - 1)));
+        game.spawnTimer = interval * (0.85 + Math.random() * 0.3);
+      }
+
+      game.eventTimer -= dt;
+      if (game.eventTimer <= 0) {
+        spawnSpecialScenario();
+        const evInterval = Math.max(3.6, 8.8 / (1 + 0.38 * (D - 1)));
+        game.eventTimer = evInterval * (0.85 + Math.random() * 0.35);
       }
 
       game.itemTimer -= dt;
       if (game.itemTimer <= 0) {
         spawnItem();
-        game.itemTimer = 1.65 + Math.random() * 1.15;
+        game.itemTimer = 1.65 + Math.random() * 1.1;
       }
     }
 
-    // Update obstacles + Ninja Lead fake-blinker swerve + collisions + Near-Miss!
+    // ===== UPDATE INTERSECTIONS (SCENARIOS #2 RED LIGHT & #3 YELLOW LIGHT) =====
+    for (let i = game.intersections.length - 1; i >= 0; i--) {
+      const inter = game.intersections[i];
+      inter.y += game.speed * dt;
+      inter.timer -= dt;
+      if (inter.timer <= 0) {
+        if (inter.phase === "green") { inter.phase = "yellow"; inter.timer = 1.6; }
+        else if (inter.phase === "yellow") { inter.phase = "red"; inter.timer = 2.4; }
+        else { inter.phase = "green"; inter.timer = 3.2; }
+      }
+
+      // Check clean brake/wait right before the stop line!
+      const distBeforeLine = p.y - (inter.y + 10);
+      if (!inter.resolved && (inter.phase === "red" || inter.phase === "yellow") && distBeforeLine > 10 && distBeforeLine < 115 && game.speed < 140) {
+        inter.stoppedCleanly = true;
+      }
+
+      // Player crosses stop line (inter.y + 8)
+      if (!inter.resolved && inter.y + 8 >= p.y - 10) {
+        inter.resolved = true;
+        if (inter.phase === "red" && !game.nitroActive) {
+          window.soundEngine.playPenaltyBuzzer();
+          game.shake = 8;
+          applyPenalty("red", 450, 4000000, t().popups.redPass, t().tickers.redLight);
+          if (inter.hasCamera) triggerCameraFine(t().tickers.redLight);
+          if (inter.hasPolice && !game.drama) {
+            startDrama("police");
+            return;
+          }
+        } else if (inter.phase === "yellow" && !game.nitroActive) {
+          window.soundEngine.playPenaltyBuzzer();
+          game.shake = 5;
+          applyPenalty("yellow", 220, 1500000, t().popups.yellowPass, t().tickers.yellowLight);
+          if (inter.hasCamera && Math.random() < 0.5) triggerCameraFine(t().tickers.speedCam);
+        } else if (inter.phase === "green" && inter.stoppedCleanly) {
+          game.score += 180;
+          game.coinsRun += 6;
+          window.soundEngine.playCoffee();
+          spawnPopup(p.x, p.y - 46, t().popups.goodStop, "#4ade80", 1.1);
+          showTicker(t().tickers.goodCitizen, 2.8);
+        }
+      }
+
+      if (inter.y > H + 160) game.intersections.splice(i, 1);
+    }
+
+    // ===== UPDATE AI SPEED CAMERAS (SCENARIO #4 PHẠT NGUỘI) =====
+    for (let i = game.speedCameras.length - 1; i >= 0; i--) {
+      const cam = game.speedCameras[i];
+      cam.y += game.speed * dt;
+      if (!cam.triggered && Math.abs(cam.y - p.y) < 28) {
+        cam.triggered = true;
+        // Triggers if speeding (holding Gas OR over 490 px/s) OR on sidewalk!
+        if (!game.nitroActive && (keys.up || game.speed > 495 || game.onSidewalk)) {
+          triggerCameraFine(t().tickers.speedCam);
+        } else {
+          // Cleanly slowed down past speed trap!
+          game.score += 90;
+          spawnPopup(p.x, p.y - 44, "✓ 50 KM/H +90", "#4ade80", 0.95);
+        }
+      }
+      if (cam.y > H + 120) game.speedCameras.splice(i, 1);
+    }
+
+    // ===== UPDATE CSGT CHECKPOINTS (SCENARIO #5 CSGT BẮT DỪNG XE) =====
+    for (let i = game.checkpoints.length - 1; i >= 0; i--) {
+      const cop = game.checkpoints[i];
+      cop.y += game.speed * dt;
+      const dx = Math.abs(p.x - cop.x);
+      const dy = Math.abs(p.y - cop.y);
+
+      if (!cop.triggered && !game.nitroActive) {
+        const directHit = dx < 52 && dy < 54;
+        const flaggedForViolation = game.recentViolationTimer > 0 && dy < 42 && dx < road.width * 0.65;
+        if (directHit || flaggedForViolation) {
+          cop.triggered = true;
+          game.recentViolationTimer = 0;
+          startDrama("police");
+          return;
+        }
+      }
+      if (cop.y > H + 160) game.checkpoints.splice(i, 1);
+    }
+
+    // ===== UPDATE OBSTACLES (BUS, NINJA, ANH XĂM TRỔ, SHIPPER, DOG, POTHOLE) =====
     for (let i = game.obstacles.length - 1; i >= 0; i--) {
       const o = game.obstacles[i];
-      const moveSpeed = Math.max(120, game.speed - o.relSpeed);
-      o.y += moveSpeed * dt;
 
-      // Ninja Lead behavior: telegraph warning, then sudden lane swerve!
+      if (o.type === "dog") {
+        o.x += o.vx * dt;
+        o.y += Math.max(90, game.speed - o.relSpeed) * dt;
+      } else {
+        // Bonus #7: NPC cars ahead slam brakes gently near a Red/Yellow intersection ("dồn toa đèn vàng")
+        let brakeFactor = 1.0;
+        o.braking = false;
+        if (o.type !== "pothole") {
+          for (const inter of game.intersections) {
+            if ((inter.phase === "red" || inter.phase === "yellow") && o.y > inter.y + 20 && o.y < inter.y + 180) {
+              brakeFactor = 0.25;
+              o.braking = true;
+              break;
+            }
+          }
+        }
+        const moveSpeed = Math.max(100, game.speed - o.relSpeed * brakeFactor);
+        o.y += moveSpeed * dt;
+      }
+
+      // Ninja Lead wrong-blinker swerve
       if (o.type === "ninja" && !o.swerveDone) {
         const distY = p.y - o.y;
-        if (distY < 390 && distY > 170 && o.telegraphTimer === 0) {
-          o.telegraphTimer = 0.72;
+        if (distY < 395 && distY > 165 && o.telegraphTimer === 0) {
+          o.telegraphTimer = Math.max(0.45, 0.72 / (1 + 0.14 * (D - 1)));
         }
         if (o.telegraphTimer > 0) {
           o.telegraphTimer -= dt;
@@ -671,18 +989,27 @@
       if (o.swerving) {
         const destX = laneCenter(o.targetLane);
         const dx = destX - o.x;
+        const step = (290 + D * 30) * dt;
         if (Math.abs(dx) < 3) {
           o.x = destX;
           o.lane = o.targetLane;
           o.swerving = false;
           o.swerveTilt = 0;
         } else {
-          o.x += Math.sign(dx) * Math.min(Math.abs(dx), 290 * dt);
+          o.x += Math.sign(dx) * Math.min(Math.abs(dx), step);
           o.swerveTilt = Math.sign(dx) * 0.22;
         }
       }
 
-      // Collision AABB (generous fair player hitbox!)
+      // Bonus #8: Shipper watching GPS gently drifts side-to-side
+      if (o.type === "shipper") {
+        const drift = Math.sin(game.time * 2.8 + o.driftPhase) * (road.laneW * 0.26);
+        const prevX = o.x;
+        o.x = o.baseX + drift;
+        o.swerveTilt = (o.x - prevX) * 0.08;
+      }
+
+      // Collision detection
       const dx = Math.abs(p.x - o.x);
       const dy = Math.abs(p.y - o.y);
       const hitW = (p.w * 0.76 + o.w * 0.82) * 0.5;
@@ -690,7 +1017,6 @@
 
       if (dx < hitW && dy < hitH) {
         if (game.nitroActive) {
-          // Nitro blasts cleanly past obstacles with sparks!
           if (!o.blasted) {
             o.blasted = true;
             game.score += 120;
@@ -709,8 +1035,30 @@
             spawnParticles(p.x, p.y, "#38bdf8", 18, 175);
             spawnPopup(p.x, p.y - 36, t().popups.pothole, "#7dd3fc", 1.0);
           }
+        } else if (o.type === "dog") {
+          if (!o.hit) {
+            o.hit = true;
+            game.score = Math.max(0, game.score - 200);
+            game.speed *= 0.55;
+            game.combo = 1;
+            game.shake = 9;
+            window.soundEngine.playDogBark();
+            spawnPopup(p.x, p.y - 44, t().popups.dogHit, "#fca5a5", 1.05);
+          }
+        } else if (o.type === "tattoo" && p.invuln <= 0) {
+          // SCENARIO #6: BUMPING ANH XĂM TRỔ ĐI SH!
+          o.hit = true;
+          game.obstacles.splice(i, 1);
+          game.lives -= 1;
+          spawnParticles(p.x, p.y, "#ef4444", 20, 200);
+          if (game.lives <= 0) {
+            applyPenalty("tattoo", 450, 0, null, null);
+            finishRun(false, "crash");
+            return;
+          }
+          startDrama("tattoo");
+          return;
         } else if (p.invuln <= 0) {
-          // Vehicle / barricade collision
           game.lives -= 1;
           p.invuln = 1.65;
           game.speed *= 0.5;
@@ -725,9 +1073,11 @@
           }
         }
       } else if (!o.passed && o.y > p.y + p.h * 0.4 && o.type !== "pothole") {
-        // Check Near-Miss!
         o.passed = true;
-        if (dx < hitW + 46) {
+        if (o.type === "dog" && !o.hit) {
+          game.score += 150;
+          spawnPopup(p.x, p.y - 46, t().popups.dogDodge, "#4ade80", 1.0);
+        } else if (dx < hitW + 46) {
           game.nearMissCount++;
           game.combo = Math.min(4, game.combo + 1);
           game.comboTimer = 4.2;
@@ -738,30 +1088,26 @@
           game.coinsRun += Math.round(2 * spec.coinMul);
           window.soundEngine.playNearMiss(game.combo);
           const phrases = t().popups.nearmiss;
-          const label = phrases[Math.floor(Math.random() * phrases.length)];
-          spawnPopup(p.x, p.y - 48, `${label} +${pts}`, "#fde047", 1.02);
+          spawnPopup(p.x, p.y - 48, `${phrases[Math.floor(Math.random() * phrases.length)]} +${pts}`, "#fde047", 1.02);
           spawnParticles(p.x + (o.x > p.x ? 16 : -16), p.y, "#fef08a", 8, 120);
         }
       }
 
-      if (o.y > H + 220) {
+      if (o.y > H + 220 || o.x < -120 || o.x > W + 120) {
         game.obstacles.splice(i, 1);
       }
     }
 
-    // Update collectibles
+    // Collectibles
     for (let i = game.items.length - 1; i >= 0; i--) {
       const it = game.items[i];
       it.y += game.speed * 0.92 * dt;
-
-      const dist = Math.hypot(p.x - it.x, p.y - it.y);
-      if (dist < 42) {
+      if (Math.hypot(p.x - it.x, p.y - it.y) < 42) {
         if (it.type === "coffee") {
           game.coffeesRun++;
           game.alertness = Math.min(100, game.alertness + 28);
           game.nitro = Math.min(100, game.nitro + 34);
-          const c = Math.round(8 * spec.coinMul);
-          game.coinsRun += c;
+          game.coinsRun += Math.round(8 * spec.coinMul);
           game.score += 100 * game.combo;
           window.soundEngine.playCoffee();
           spawnPopup(it.x, it.y - 20, t().popups.coffee, "#fbbf24", 1.05);
@@ -778,7 +1124,6 @@
           }
           spawnParticles(it.x, it.y, "#4ade80", 14, 140);
         } else {
-          // Green wave boost
           game.combo = Math.min(4, game.combo + 1);
           game.comboTimer = 5.5;
           game.nitro = Math.min(100, game.nitro + 22);
@@ -791,11 +1136,10 @@
         game.items.splice(i, 1);
         continue;
       }
-
       if (it.y > H + 80) game.items.splice(i, 1);
     }
 
-    // Update particles & floating popups
+    // Particles & popups
     for (let i = game.particles.length - 1; i >= 0; i--) {
       const pt = game.particles[i];
       pt.x += pt.vx * dt;
@@ -810,7 +1154,6 @@
       if (pp.life <= 0) game.popups.splice(i, 1);
     }
 
-    // Weather drops
     for (const d of game.rainDrops) {
       d.x -= 130 * dt;
       d.y += d.sp * dt;
@@ -824,8 +1167,13 @@
       }
     }
 
-    window.soundEngine.updateAmbient(Math.min(1, (game.speed - 250) / 450), game.rainIntensity, game.nitroActive);
+    window.soundEngine.updateAmbient(Math.min(1, (game.speed - 220) / 520), game.rainIntensity, game.nitroActive);
     updateHud();
+  }
+
+  function totalViolationCount() {
+    const v = game.violations;
+    return v.sidewalk + v.yellow + v.red + v.camera + v.police + v.tattoo;
   }
 
   function updateHud() {
@@ -833,18 +1181,29 @@
     hudScore.textContent = Math.floor(game.score).toLocaleString();
     hudCoins.textContent = game.coinsRun;
 
-    // Hearts / Banh Mi shield
+    const D = getDifficulty();
+    hudDiff.textContent = `🔥 x${D.toFixed(1)}`;
+    hudDiff.classList.toggle("warm", D >= 1.6 && D < 2.4);
+    hudDiff.classList.toggle("hot", D >= 2.4);
+
+    const vCount = totalViolationCount();
+    if (vCount > 0) {
+      hudViolations.textContent = `📋 ${vCount}`;
+      hudViolations.classList.remove("hidden");
+    } else {
+      hudViolations.classList.add("hidden");
+    }
+
     let heartsHtml = "";
     for (let i = 0; i < game.maxLives; i++) {
       heartsHtml += `<span class="heart-slot ${i < game.lives ? "" : "empty"}">🥖</span>`;
     }
     hudHearts.innerHTML = heartsHtml;
 
-    // Stage & distance
     if (game.mode === "endless") {
       hudStageName.textContent = t().endlessStage + (game.stageIdx + 1);
       hudDistance.textContent = `${(game.distanceM / 1000).toFixed(2)} km`;
-      const pct = ((game.distanceM % 900) / 900) * 100;
+      const pct = ((game.distanceM % 800) / 800) * 100;
       hudProgressFill.style.width = pct + "%";
       hudProgressBike.style.left = pct + "%";
     } else {
@@ -856,7 +1215,6 @@
       hudProgressBike.style.left = pct + "%";
     }
 
-    // Alertness & Nitro bars
     alertFill.style.width = Math.max(0, Math.min(100, game.alertness)) + "%";
     const nitroPct = game.nitroActive ? (game.nitroTimer / (4.2 * game.player.bikeDef.nitroMul)) * 100 : game.nitro;
     nitroFill.style.width = Math.max(0, Math.min(100, nitroPct)) + "%";
@@ -887,9 +1245,10 @@
 
   function finishRun(won, reason) {
     game.state = "result";
+    dramaBanner.classList.add("hidden");
     window.soundEngine.stopLoops();
 
-    const finalScore = Math.floor(game.score) + (won ? Math.max(0, Math.floor((game.deadlineSeconds - game.clockSeconds) * 4)) : 0);
+    const finalScore = Math.max(0, Math.floor(game.score) + (won ? Math.max(0, Math.floor((game.deadlineSeconds - game.clockSeconds) * 4)) : 0));
     const completionBonus = won ? 35 : Math.floor(game.distanceM / 250) * 4;
     const totalCoinsEarned = game.coinsRun + completionBonus;
 
@@ -903,10 +1262,12 @@
       }
     }
 
-    // Evaluate achievements
     const newlyUnlocked = [];
+    const vCount = totalViolationCount();
     if (won) unlockAchievement("first_ontime", newlyUnlocked);
     if (won && game.clockSeconds <= 23 * 60) unlockAchievement("rank_s", newlyUnlocked);
+    if (won && vCount === 0) unlockAchievement("citizen_168", newlyUnlocked);
+    if (won && game.violations.tattoo > 0) unlockAchievement("escape_tattoo", newlyUnlocked);
     if (game.coffeesRun >= 10) unlockAchievement("coffee_addict", newlyUnlocked);
     if (game.nearMissCount >= 15) unlockAchievement("silk_driver", newlyUnlocked);
     if (won && game.mode === "noel") unlockAchievement("noel_worker", newlyUnlocked);
@@ -916,17 +1277,17 @@
 
     persistSave();
 
-    // Populate Result UI
     const resBadge = document.getElementById("resultBadge");
     const resIcon = document.getElementById("resultIcon");
     const resTitle = document.getElementById("resultTitle");
     const resQuote = document.getElementById("resultQuote");
+    const resTicket = document.getElementById("resultTicket");
     const resUnlock = document.getElementById("resultUnlock");
 
     const R = t().results;
     if (won) {
       window.soundEngine.playCheckInWin();
-      const rank = game.clockSeconds <= 23 * 60 ? "RANK S" : game.clockSeconds <= 26.5 * 60 ? "RANK A" : "RANK B";
+      const rank = game.clockSeconds <= 23 * 60 && vCount === 0 ? "RANK S+" : game.clockSeconds <= 23 * 60 ? "RANK S" : game.clockSeconds <= 26.5 * 60 ? "RANK A" : "RANK B";
       resBadge.textContent = rank;
       resBadge.classList.remove("fail");
       resIcon.textContent = game.mode === "noel" ? "🎄✅" : "🎉✅";
@@ -938,24 +1299,35 @@
       resBadge.textContent = game.mode === "endless" ? "ENDLESS" : "LATE / FAIL";
       resBadge.classList.toggle("fail", game.mode !== "endless");
       resIcon.textContent = reason === "sleep" ? "😴" : reason === "late" ? "⏰💸" : "💥🛵";
-      if (game.mode === "endless") {
-        resTitle.textContent = R.endlessTitle;
-      } else if (reason === "late") {
-        resTitle.textContent = R.lateTitle;
-      } else if (reason === "sleep") {
-        resTitle.textContent = R.sleepTitle;
-      } else {
-        resTitle.textContent = R.crashTitle;
-      }
+      resTitle.textContent = game.mode === "endless" ? R.endlessTitle : reason === "late" ? R.lateTitle : reason === "sleep" ? R.sleepTitle : R.crashTitle;
       resQuote.textContent = `"${R.failQuotes[Math.floor(Math.random() * R.failQuotes.length)]}"`;
     }
 
     document.getElementById("resScore").textContent = finalScore.toLocaleString();
-    document.getElementById("resClock").textContent = game.mode === "endless"
-      ? `${(game.distanceM / 1000).toFixed(2)} km`
-      : formatClock(game.clockSeconds);
+    document.getElementById("resClock").textContent = game.mode === "endless" ? `${(game.distanceM / 1000).toFixed(2)} km` : formatClock(game.clockSeconds);
     document.getElementById("resNearMiss").textContent = game.nearMissCount;
     document.getElementById("resCoinsEarned").textContent = "+" + totalCoinsEarned;
+
+    // Violation Report ("Biên bản Nghị định 168")
+    const tk = t().ticket;
+    if (vCount === 0) {
+      resTicket.className = "result-ticket clean";
+      resTicket.textContent = tk.clean;
+    } else {
+      const v = game.violations;
+      const items = [];
+      if (v.sidewalk) items.push(`${v.sidewalk}× ${tk.sidewalk}`);
+      if (v.yellow) items.push(`${v.yellow}× ${tk.yellow}`);
+      if (v.red) items.push(`${v.red}× ${tk.red}`);
+      if (v.camera) items.push(`${v.camera}× ${tk.camera}`);
+      if (v.police) items.push(`${v.police}× ${tk.police}`);
+      if (v.tattoo) items.push(`${v.tattoo}× ${tk.tattoo}`);
+      const est = tk.fineEst
+        .replace("{pts}", v.pointsLost.toLocaleString())
+        .replace("{vnd}", v.fineVnd.toLocaleString());
+      resTicket.className = "result-ticket";
+      resTicket.innerHTML = `<strong>${tk.header}</strong> ${items.join(" • ")}<br/>${est}`;
+    }
 
     if (newlyUnlocked.length > 0) {
       resUnlock.textContent = "🏆 " + newlyUnlocked.join("  •  ");
@@ -973,42 +1345,45 @@
   function render() {
     ctx.save();
     if (game.shake > 0.2) {
-      const sx = (Math.random() - 0.5) * game.shake;
-      const sy = (Math.random() - 0.5) * game.shake;
-      ctx.translate(sx, sy);
+      ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
     }
 
-    const weather = {
-      isNoel: game.mode === "noel",
-      rain: game.rainIntensity
-    };
+    const weather = { isNoel: game.mode === "noel", rain: game.rainIntensity };
 
-    window.Sprites.drawRoadAndEnvironment(ctx, W, H, road, game.scrollY, game.time, weather);
+    window.Sprites.drawRoadAndEnvironment(ctx, W, H, road, game.scrollY, game.time, weather, game.onSidewalk);
 
+    // Intersections & speed cameras underneath vehicles
+    for (const inter of game.intersections) {
+      window.Sprites.drawTrafficIntersection(ctx, road, inter, game.time, save.lang);
+    }
+    for (const cam of game.speedCameras) {
+      window.Sprites.drawSpeedCamera(ctx, road, cam, game.time, save.lang);
+    }
     if (game.finishY !== null) {
       window.Sprites.drawFinishGate(ctx, road, game.finishY, save.lang, weather.isNoel);
     }
 
-    // Draw potholes & red lights first (under vehicles)
+    // Potholes
     for (const o of game.obstacles) {
-      if (o.type === "pothole" || o.type === "redlight") {
-        window.Sprites.drawObstacle(ctx, o, game.time, weather);
-      }
+      if (o.type === "pothole") window.Sprites.drawObstacle(ctx, o, game.time, weather);
     }
 
-    // Draw collectibles
+    // Collectibles
     for (const it of game.items) {
       window.Sprites.drawItem(ctx, it, game.time);
     }
 
-    // Draw vehicles
-    for (const o of game.obstacles) {
-      if (o.type !== "pothole" && o.type !== "redlight") {
-        window.Sprites.drawObstacle(ctx, o, game.time, weather);
-      }
+    // CSGT Checkpoints
+    for (const cop of game.checkpoints) {
+      window.Sprites.drawPoliceCheckpoint(ctx, road, cop, game.time, save.lang);
     }
 
-    // Draw particles
+    // Vehicles & Doggo
+    for (const o of game.obstacles) {
+      if (o.type !== "pothole") window.Sprites.drawObstacle(ctx, o, game.time, weather);
+    }
+
+    // Particles
     for (const pt of game.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1019,12 +1394,12 @@
       ctx.restore();
     }
 
-    // Draw player motorbike
+    // Player motorbike
     if (game.player) {
-      window.Sprites.drawPlayer(ctx, game.player, game.time, weather);
+      window.Sprites.drawPlayer(ctx, game.player, game.time, weather, game.onSidewalk);
     }
 
-    // Speed lines during Nitro
+    // Nitro speed lines
     if (game.nitroActive) {
       ctx.save();
       ctx.strokeStyle = "rgba(254, 240, 138, 0.35)";
@@ -1040,7 +1415,7 @@
       ctx.restore();
     }
 
-    // Rain streaks
+    // Rain & snow
     if (game.rainIntensity > 0.08) {
       ctx.save();
       ctx.strokeStyle = `rgba(186, 230, 253, ${0.42 * game.rainIntensity})`;
@@ -1055,8 +1430,6 @@
       ctx.stroke();
       ctx.restore();
     }
-
-    // Gentle snow in Noel mode
     if (game.mode === "noel") {
       ctx.save();
       ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
@@ -1068,7 +1441,7 @@
       ctx.restore();
     }
 
-    // Sleepy vignette when alertness < 38%
+    // Sleepy vignette
     if (game.state === "playing" && game.alertness < 38) {
       const intensity = (38 - game.alertness) / 38;
       const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.68);
@@ -1086,7 +1459,7 @@
       ctx.font = `900 ${Math.round(16 * pp.scale)}px Segoe UI, sans-serif`;
       ctx.textAlign = "center";
       ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.88)";
       ctx.strokeText(pp.text, pp.x, pp.y);
       ctx.fillStyle = pp.color;
       ctx.fillText(pp.text, pp.x, pp.y);
@@ -1096,19 +1469,15 @@
     ctx.restore();
   }
 
-  // Main animation loop (also gently animates road behind main menu!)
   let lastTs = 0;
   function loop(ts) {
     const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
     lastTs = ts;
-
-    if (game.state === "playing") {
-      updatePlaying(dt);
-    } else if (game.state === "menu") {
+    if (game.state === "playing") updatePlaying(dt);
+    else if (game.state === "menu") {
       game.time += dt;
       game.scrollY += 150 * dt;
     }
-
     render();
     requestAnimationFrame(loop);
   }
@@ -1145,9 +1514,7 @@
     document.getElementById("menuCoins").textContent = save.coins.toLocaleString();
     document.getElementById("menuBestScore").textContent = save.bestScore.toLocaleString();
     document.getElementById("menuOnTimeCount").textContent = save.onTimeCount;
-    document.getElementById("menuBestTime").textContent = save.bestCheckInSeconds !== null
-      ? formatShortClock(save.bestCheckInSeconds)
-      : "--:--";
+    document.getElementById("menuBestTime").textContent = save.bestCheckInSeconds !== null ? formatShortClock(save.bestCheckInSeconds) : "--:--";
     document.getElementById("menuNearMissTotal").textContent = save.totalNearMiss.toLocaleString();
     document.getElementById("menuAchCount").textContent = `${save.achievements.length}/${t().achievements.length}`;
     const bikeInfo = t().bikes.find((b) => b.id === save.selectedBike) || t().bikes[0];
@@ -1159,20 +1526,15 @@
     document.getElementById("garageCoins").textContent = save.coins.toLocaleString();
     const dict = t();
     grid.innerHTML = "";
-
     BIKE_SPECS.forEach((spec, idx) => {
       const info = dict.bikes[idx];
       const owned = save.unlockedBikes.includes(spec.id);
       const equipped = save.selectedBike === spec.id;
-
       const card = document.createElement("div");
       card.className = "bike-card" + (equipped ? " selected" : "");
       card.innerHTML = `
         <div class="bike-head">
-          <div>
-            <strong>${info.name}</strong>
-            <div class="small-muted">${info.tag}</div>
-          </div>
+          <div><strong>${info.name}</strong><div class="small-muted">${info.tag}</div></div>
           <div class="bike-swatch" style="background:${spec.color}"></div>
         </div>
         <div class="bike-stats">
@@ -1184,9 +1546,7 @@
           ${equipped ? "✓ " + dict.bikeUse : owned ? dict.bikeSelect : `${dict.bikeBuy} (🪙 ${spec.cost})`}
         </button>
       `;
-
-      const btn = card.querySelector("button");
-      btn.addEventListener("click", () => {
+      card.querySelector("button").addEventListener("click", () => {
         if (owned) {
           save.selectedBike = spec.id;
           persistSave();
@@ -1209,7 +1569,6 @@
           window.soundEngine.playFail();
         }
       });
-
       grid.appendChild(card);
     });
   }
@@ -1221,13 +1580,7 @@
       const done = save.achievements.includes(a.id);
       const el = document.createElement("div");
       el.className = "ach-card" + (done ? " done" : "");
-      el.innerHTML = `
-        <div class="ach-icon">${a.icon}</div>
-        <div>
-          <div class="ach-title">${a.title} ${done ? "✓" : ""}</div>
-          <div class="ach-desc">${a.desc}</div>
-        </div>
-      `;
+      el.innerHTML = `<div class="ach-icon">${a.icon}</div><div><div class="ach-title">${a.title} ${done ? "✓" : ""}</div><div class="ach-desc">${a.desc}</div></div>`;
       grid.appendChild(el);
     });
   }
@@ -1257,6 +1610,8 @@
 
   function goToMenu() {
     game.state = "menu";
+    game.drama = null;
+    dramaBanner.classList.add("hidden");
     window.soundEngine.stopLoops();
     hideAllOverlays();
     hud.classList.add("hidden");
@@ -1265,10 +1620,11 @@
     refreshMenuStats();
   }
 
-  // ===== EVENT WIRING =====
+  // ===== EVENTS =====
   document.querySelectorAll(".mode-card").forEach((btn) => {
     btn.addEventListener("click", () => startRun(btn.getAttribute("data-mode")));
   });
+  btnDramaEscape.addEventListener("click", tapDramaEscape);
 
   document.getElementById("btnLang").addEventListener("click", () => {
     save.lang = save.lang === "vi" ? "en" : "vi";
@@ -1284,51 +1640,30 @@
   }
   document.getElementById("btnMenuSound").addEventListener("click", toggleMute);
   document.getElementById("btnMute").addEventListener("click", toggleMute);
-
   document.getElementById("btnFullscreen").addEventListener("click", () => {
     if (!postHostMessage("toggleFullscreen")) {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
     }
   });
-
   document.getElementById("btnPause").addEventListener("click", togglePause);
   document.getElementById("btnResume").addEventListener("click", togglePause);
   document.getElementById("btnRestartFromPause").addEventListener("click", () => startRun(game.mode));
   document.getElementById("btnQuitToMenu").addEventListener("click", goToMenu);
-
   document.getElementById("btnPlayAgain").addEventListener("click", () => startRun(game.mode));
   document.getElementById("btnResultMenu").addEventListener("click", goToMenu);
-  document.getElementById("btnResultGarage").addEventListener("click", () => {
-    renderGarage();
-    garageOverlay.classList.remove("hidden");
-  });
-
-  document.getElementById("btnOpenGarage").addEventListener("click", () => {
-    renderGarage();
-    garageOverlay.classList.remove("hidden");
-  });
-  document.getElementById("btnOpenAchievements").addEventListener("click", () => {
-    renderAchievements();
-    achievementsOverlay.classList.remove("hidden");
-  });
+  document.getElementById("btnResultGarage").addEventListener("click", () => { renderGarage(); garageOverlay.classList.remove("hidden"); });
+  document.getElementById("btnOpenGarage").addEventListener("click", () => { renderGarage(); garageOverlay.classList.remove("hidden"); });
+  document.getElementById("btnOpenAchievements").addEventListener("click", () => { renderAchievements(); achievementsOverlay.classList.remove("hidden"); });
   document.getElementById("btnOpenHowTo").addEventListener("click", () => howtoOverlay.classList.remove("hidden"));
   document.getElementById("btnPrivacy").addEventListener("click", () => privacyOverlay.classList.remove("hidden"));
-
   document.querySelectorAll("[data-close]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.getElementById(btn.getAttribute("data-close")).classList.add("hidden");
-    });
+    btn.addEventListener("click", () => document.getElementById(btn.getAttribute("data-close")).classList.add("hidden"));
   });
-
   document.getElementById("btnOpenPrivacyWeb").addEventListener("click", () => {
-    if (!postHostMessage("openPrivacyUrl")) {
-      window.open("https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html", "_blank");
-    }
+    if (!postHostMessage("openPrivacyUrl")) window.open("https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html", "_blank");
   });
-  document.getElementById("btnOpenDataDir").addEventListener("click", () => {
-    postHostMessage("openDataFolder");
-  });
+  document.getElementById("btnOpenDataDir").addEventListener("click", () => postHostMessage("openDataFolder"));
   document.getElementById("btnResetData").addEventListener("click", () => {
     if (confirm(t().resetConfirm)) {
       const lang = save.lang;
@@ -1340,7 +1675,6 @@
     }
   });
 
-  // Keyboard controls
   window.addEventListener("keydown", (e) => {
     const code = e.code;
     if (code === "ArrowLeft" || code === "KeyA") { keys.left = true; e.preventDefault(); }
@@ -1348,19 +1682,12 @@
     if (code === "ArrowUp" || code === "KeyW") { keys.up = true; e.preventDefault(); }
     if (code === "ArrowDown" || code === "KeyS") { keys.down = true; e.preventDefault(); }
     if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") {
-      if (game.state === "playing") {
-        e.preventDefault();
-        triggerHornOrNitro();
-      }
+      if (game.state === "playing") { e.preventDefault(); triggerHornOrNitro(); }
     }
     if (code === "KeyP" || code === "Escape") {
-      if (game.state === "playing" || game.state === "paused") {
-        e.preventDefault();
-        togglePause();
-      }
+      if (game.state === "playing" || game.state === "paused") { e.preventDefault(); togglePause(); }
     }
   });
-
   window.addEventListener("keyup", (e) => {
     const code = e.code;
     if (code === "ArrowLeft" || code === "KeyA") keys.left = false;
@@ -1369,21 +1696,11 @@
     if (code === "ArrowDown" || code === "KeyS") keys.down = false;
   });
 
-  // Mouse & touch controls on canvas
-  canvas.addEventListener("pointerdown", (e) => {
-    if (game.state !== "playing") return;
-    pointerActive = true;
-    pointerTargetX = e.clientX;
-  });
-  window.addEventListener("pointermove", (e) => {
-    if (pointerActive) pointerTargetX = e.clientX;
-  });
-  window.addEventListener("pointerup", () => {
-    pointerActive = false;
-    pointerTargetX = null;
-  });
+  canvas.addEventListener("pointerdown", (e) => { if (game.state === "playing") { pointerActive = true; pointerTargetX = e.clientX; } });
+  window.addEventListener("pointermove", (e) => { if (pointerActive) pointerTargetX = e.clientX; });
+  window.addEventListener("pointerup", () => { pointerActive = false; pointerTargetX = null; });
 
-  // Query-string scene helper for deterministic Store screenshots & smoke tests
+  // Deterministic Store Screenshot Showcase scenes (v1.1.0)
   function handleLaunchQuery() {
     const params = new URLSearchParams(window.location.search);
     const lang = params.get("lang");
@@ -1395,87 +1712,99 @@
     if (!demo) return;
 
     if (demo === "menu") {
-      save.coins = 185;
-      save.bestScore = 4620;
-      save.onTimeCount = 7;
-      save.bestCheckInSeconds = 22 * 60 + 18;
-      save.totalNearMiss = 42;
-      save.achievements = ["first_ontime", "coffee_addict", "silk_driver"];
+      save.coins = 215;
+      save.bestScore = 5840;
+      save.onTimeCount = 9;
+      save.bestCheckInSeconds = 22 * 60 + 14;
+      save.totalNearMiss = 58;
+      save.achievements = ["first_ontime", "citizen_168", "escape_tattoo", "coffee_addict"];
       refreshMenuStats();
       return;
     }
 
-    if (demo === "story" || demo === "rain" || demo === "noel" || demo === "win") {
+    if (["story", "rain", "noel", "tattoo", "win"].includes(demo)) {
       startRun(demo === "noel" ? "noel" : "story");
       window.soundEngine.stopLoops();
-      game.distanceM = demo === "rain" ? 1580 : demo === "noel" ? 1320 : 860;
-      game.clockSeconds = demo === "rain" ? 21 * 60 + 42 : 14 * 60 + 15;
-      game.score = demo === "rain" ? 2840 : 1450;
-      game.coinsRun = demo === "rain" ? 54 : 28;
+      game.distanceM = demo === "rain" ? 1780 : demo === "noel" ? 1320 : demo === "tattoo" ? 1450 : 1080;
+      game.clockSeconds = demo === "rain" ? 21 * 60 + 42 : 16 * 60 + 20;
+      game.score = demo === "rain" ? 3140 : 1960;
+      game.coinsRun = demo === "rain" ? 64 : 38;
       game.combo = 3;
       game.comboTimer = 4;
-      game.nitro = demo === "rain" ? 100 : 72;
-      game.rainIntensity = demo === "rain" ? 0.88 : demo === "noel" ? 0.25 : 0;
-      game.stageIdx = demo === "rain" ? 2 : demo === "noel" ? 1 : 1;
-      game.player.x = laneCenter(2);
+      game.nitro = demo === "rain" ? 100 : 75;
+      game.rainIntensity = demo === "rain" ? 0.85 : demo === "noel" ? 0.25 : 0;
+      game.stageIdx = demo === "rain" ? 2 : 1;
+      game.player.x = demo === "story" ? road.left - 24 : laneCenter(2);
+      game.onSidewalk = demo === "story";
       game.player.tilt = -0.14;
       game.player.invuln = 0;
 
-      game.obstacles = demo === "rain" ? [
-        { type: "bus", lane: 4, x: laneCenter(4), y: H * 0.38, w: 76, h: 158, relSpeed: 130, passed: false },
-        { type: "ninja", lane: 1, targetLane: 2, x: laneCenter(1), y: H * 0.34, w: 40, h: 66, color: "#c084fc", relSpeed: 165, blinkerSide: -1, swerveDir: 1, swerveDone: false, telegraphTimer: 0.55, swerveTilt: 0.12, passed: false },
-        { type: "pothole", lane: 3, x: laneCenter(3), y: H * 0.62, w: 68, h: 48, relSpeed: 0, phase: 0.3, passed: false },
-        { type: "pothole", lane: 0, x: laneCenter(0), y: H * 0.48, w: 66, h: 46, relSpeed: 0, phase: 0.7, passed: false },
-        { type: "sedan", lane: 2, x: laneCenter(2), y: H * 0.22, w: 64, h: 108, color: "#93c5fd", isTaxi: false, relSpeed: 170, passed: false }
-      ] : demo === "noel" ? [
-        { type: "bus", lane: 0, x: laneCenter(0), y: H * 0.44, w: 76, h: 158, relSpeed: 130, passed: false },
-        { type: "bagac", lane: 3, x: laneCenter(3), y: H * 0.30, w: 64, h: 96, relSpeed: 120, passed: false },
-        { type: "ninja", lane: 2, targetLane: 1, x: laneCenter(2), y: H * 0.46, w: 40, h: 66, color: "#fb7185", relSpeed: 165, blinkerSide: 1, swerveDir: -1, swerveDone: false, telegraphTimer: 0.5, swerveTilt: -0.1, passed: false },
-        { type: "sedan", lane: 4, x: laneCenter(4), y: H * 0.60, w: 64, h: 108, color: "#e2e8f0", isTaxi: false, relSpeed: 170, passed: false }
-      ] : [
-        { type: "bus", lane: 0, x: laneCenter(0), y: H * 0.42, w: 76, h: 158, relSpeed: 130, passed: false },
-        { type: "ninja", lane: 3, targetLane: 2, x: laneCenter(3), y: H * 0.36, w: 40, h: 66, color: "#f472b6", relSpeed: 165, blinkerSide: 1, swerveDir: -1, swerveDone: false, telegraphTimer: 0.5, swerveTilt: -0.1, passed: false },
-        { type: "pothole", lane: 1, x: laneCenter(1), y: H * 0.64, w: 66, h: 46, relSpeed: 0, phase: 0.4, passed: false },
-        { type: "sedan", lane: 4, x: laneCenter(4), y: H * 0.56, w: 64, h: 108, color: "#fde047", isTaxi: true, relSpeed: 170, passed: false },
-        { type: "bagac", lane: 2, x: laneCenter(2), y: H * 0.2, w: 64, h: 96, relSpeed: 120, passed: false }
-      ];
-      game.items = [
-        { type: "coffee", x: laneCenter(demo === "rain" ? 2 : 2), y: H * 0.58, r: 22, phase: 0.2 },
-        { type: "banhmi", x: laneCenter(demo === "rain" ? 3 : 1), y: H * 0.32, r: 22, phase: 1.5 }
-      ];
-      if (demo === "rain") {
+      if (demo === "story") {
+        game.intersections = [{ y: H * 0.28, phase: "red", timer: 2.0, hasCamera: true, hasPolice: false, resolved: false, stoppedCleanly: false }];
+        game.checkpoints = [{ side: "right", lane: 4, x: laneCenter(4), y: H * 0.56, w: 68, h: 76, triggered: false }];
+        game.obstacles = [
+          { type: "bus", lane: 0, x: laneCenter(0), y: H * 0.45, w: 76, h: 158, relSpeed: 130, passed: false },
+          { type: "ninja", lane: 3, targetLane: 2, x: laneCenter(3), y: H * 0.40, w: 40, h: 66, color: "#f472b6", relSpeed: 165, blinkerSide: 1, swerveDir: -1, swerveDone: false, telegraphTimer: 0.5, swerveTilt: -0.1, passed: false },
+          { type: "tattoo", lane: 2, x: laneCenter(2), y: H * 0.62, w: 44, h: 72, relSpeed: 175, passed: false },
+          { type: "shipper", lane: 1, x: laneCenter(1), baseX: laneCenter(1), y: H * 0.50, w: 40, h: 66, color: "#22c55e", relSpeed: 150, driftPhase: 0, swerveTilt: 0.08, passed: false }
+        ];
+        game.items = [{ type: "coffee", x: laneCenter(1), y: H * 0.72, r: 22, phase: 0.2 }];
+        game.violations.sidewalk = 1;
+        showTicker(t().tickers.sidewalk, 6.0);
+        spawnPopup(game.player.x + 28, game.player.y - 54, t().popups.sidewalk, "#f87171", 1.15);
+      } else if (demo === "rain") {
+        game.speedCameras = [{ y: H * 0.34, triggered: false }];
+        game.obstacles = [
+          { type: "bus", lane: 4, x: laneCenter(4), y: H * 0.48, w: 76, h: 158, relSpeed: 130, passed: false },
+          { type: "ninja", lane: 1, targetLane: 2, x: laneCenter(1), y: H * 0.44, w: 40, h: 66, color: "#c084fc", relSpeed: 165, blinkerSide: -1, swerveDir: 1, swerveDone: false, telegraphTimer: 0.55, swerveTilt: 0.12, passed: false },
+          { type: "dog", lane: -1, x: laneCenter(3), y: H * 0.62, vx: -220, w: 38, h: 22, relSpeed: 185, passed: false },
+          { type: "pothole", lane: 0, x: laneCenter(0), y: H * 0.58, w: 68, h: 48, relSpeed: 0, phase: 0.3, passed: false }
+        ];
+        game.items = [{ type: "coffee", x: laneCenter(2), y: H * 0.56, r: 22, phase: 0.2 }];
         game.nitroActive = true;
         game.player.nitroActive = true;
         game.nitroTimer = 3.2;
-        showTicker(t().tickers.stage3, 5.0);
-        spawnPopup(game.player.x, game.player.y - 54, t().popups.coffee, "#fbbf24", 1.15);
+        showTicker(t().tickers.speedCam, 6.0);
+        spawnPopup(game.player.x, game.player.y - 54, t().popups.cameraFine, "#f87171", 1.15);
+      } else if (demo === "tattoo") {
+        game.obstacles = [
+          { type: "tattoo", lane: 2, x: laneCenter(2), y: H * 0.62, w: 44, h: 72, relSpeed: 175, passed: false },
+          { type: "bus", lane: 0, x: laneCenter(0), y: H * 0.42, w: 76, h: 158, relSpeed: 130, passed: false }
+        ];
+        startDrama("tattoo");
+        window.soundEngine.stopLoops();
       } else if (demo === "noel") {
-        showTicker(t().tickers.noelStart, 5.0);
+        game.intersections = [{ y: H * 0.25, phase: "yellow", timer: 1.0, hasCamera: true, hasPolice: false, resolved: false, stoppedCleanly: false }];
+        game.obstacles = [
+          { type: "bus", lane: 0, x: laneCenter(0), y: H * 0.48, w: 76, h: 158, relSpeed: 130, passed: false },
+          { type: "tattoo", lane: 3, x: laneCenter(3), y: H * 0.54, w: 44, h: 72, relSpeed: 175, passed: false },
+          { type: "shipper", lane: 2, x: laneCenter(2), baseX: laneCenter(2), y: H * 0.38, w: 40, h: 66, color: "#f97316", relSpeed: 150, driftPhase: 0, swerveTilt: -0.08, passed: false }
+        ];
+        game.items = [{ type: "banhmi", x: laneCenter(1), y: H * 0.58, r: 22, phase: 1.1 }];
+        showTicker(t().tickers.noelStart, 6.0);
         spawnPopup(game.player.x + 16, game.player.y - 54, t().popups.nearmiss[2] + " +270", "#fde047", 1.15);
-      } else {
-        spawnPopup(game.player.x + 18, game.player.y - 54, t().popups.nearmiss[0] + " +270", "#fde047", 1.15);
-      }
-      if (demo === "win") {
+      } else if (demo === "win") {
         game.distanceM = 2500;
         game.clockSeconds = 22 * 60 + 34;
         game.nearMissCount = 16;
         game.coffeesRun = 11;
+        game.violations = { sidewalk: 1, yellow: 1, red: 0, camera: 1, police: 0, tattoo: 1, pointsLost: 1090, fineVnd: 11500000 };
         finishRun(true, "win");
-      } else {
-        updateHud();
+        return;
       }
+      updateHud();
     }
   }
 
-  // Expose light inspection hook for automated tests
   window.__GAME__ = {
     getState: () => ({
       state: game.state,
       mode: game.mode,
       score: game.score,
       distanceM: game.distanceM,
+      difficulty: getDifficulty(),
+      violations: game.violations,
       lives: game.lives,
-      alertness: game.alertness,
       lang: save.lang
     }),
     startRun,

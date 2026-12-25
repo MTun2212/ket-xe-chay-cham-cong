@@ -325,6 +325,133 @@ class SoundEngine {
       o.stop(t + 0.24);
     });
   }
+
+  playCameraFlash() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Crisp camera shutter click + phone notification "TING!"
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.06), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g0 = ctx.createGain();
+    g0.gain.setValueAtTime(0.18, now);
+    g0.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    src.connect(g0);
+    g0.connect(ctx.destination);
+    src.start(now);
+
+    // "TING!" SMS alert chime
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(1480, now + 0.07);
+    o.frequency.setValueAtTime(1975, now + 0.14);
+    g.gain.setValueAtTime(0.09, now + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(now + 0.07);
+    o.stop(now + 0.35);
+  }
+
+  playWhistle() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Realistic trilled traffic police pea-whistle "TUÝT! TUÝT!"
+    [0, 0.24].forEach((offset, idx) => {
+      const dur = idx === 0 ? 0.18 : 0.34;
+      const o = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(2850, now + offset);
+      lfo.type = "sine";
+      lfo.frequency.value = 38;
+      lfoGain.gain.value = 180;
+      lfo.connect(lfoGain);
+      lfoGain.connect(o.frequency);
+      g.gain.setValueAtTime(0.095, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now + offset);
+      lfo.start(now + offset);
+      o.stop(now + offset + dur + 0.02);
+      lfo.stop(now + offset + dur + 0.02);
+    });
+  }
+
+  playTattooDrama() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Tire screech + dramatic low brass "DUN-DUN!"
+    const sc = ctx.createOscillator();
+    const scg = ctx.createGain();
+    sc.type = "sawtooth";
+    sc.frequency.setValueAtTime(1150, now);
+    sc.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+    scg.gain.setValueAtTime(0.07, now);
+    scg.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    sc.connect(scg);
+    scg.connect(ctx.destination);
+    sc.start(now);
+    sc.stop(now + 0.24);
+
+    [0.14, 0.32].forEach((off, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(i === 0 ? 110 : 82.41, now + off);
+      g.gain.setValueAtTime(0.11, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.26);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now + off);
+      o.stop(now + off + 0.27);
+    });
+  }
+
+  playPenaltyBuzzer() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(220, now);
+    o.frequency.linearRampToValueAtTime(140, now + 0.18);
+    g.gain.setValueAtTime(0.06, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(now);
+    o.stop(now + 0.21);
+  }
+
+  playDogBark() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.14].forEach((off) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(420, now + off);
+      o.frequency.exponentialRampToValueAtTime(180, now + off + 0.09);
+      g.gain.setValueAtTime(0.085, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.1);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now + off);
+      o.stop(now + off + 0.11);
+    });
+  }
 }
 
 window.soundEngine = new SoundEngine();

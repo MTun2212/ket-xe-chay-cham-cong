@@ -1,4 +1,4 @@
-# Microsoft Store Partner Center — Store Listing Copy (Kẹt Xe Chạy Chấm Công v1.0.0)
+# Microsoft Store Partner Center — Store Listing Copy (Kẹt Xe Chạy Chấm Công v1.1.0)
 
 Sao chép trực tiếp nội dung dưới đây vào **Microsoft Partner Center → Store listings (Tiếng Việt & English)**.
 
@@ -31,7 +31,12 @@ Lỡ bấm "thêm 5 phút nữa" sáng nay và giờ đã 08:05? **Kẹt Xe Ch�
   - **Chạy Chấm Công 08:30:** Vượt 4 chặng đường 2.5 km qua ngõ hẻm, ngã tư kẹt cứng, cơn mưa rào bất chợt và nước rút tới cổng công ty trước khi khóa máy chấm công!
   - **Kẹt Xe Vô Tận:** Đua điểm cao không giới hạn, tốc độ tăng dần và cày Xu Cà Phê.
   - **Sáng Noel Vẫn Đi Làm (25/12):** Chế độ đặc biệt với phố đèn Giáng Sinh, tuyết bay và lời thoại "đánh trúng tim đen".
-- **Đặc Sản Giao Thông Việt Nam:** Lách Xe Buýt #19, đọc vị Ninja Lead xi-nhan trái rẽ phải (có mũi tên cảnh báo công bằng), né ổ gà ngập nước, xe ba gác và đèn đỏ giao lộ.
+- **Đặc Sản Giao Thông Việt Nam (Bản v1.1.0 — Nghị Định 168 & Độ Khó Cấp Số Nhân):**
+  - **Leo vỉa hè:** Có thể đánh lái lên lề né kẹt xe nhưng bị trừ điểm liên tục & dễ dính Camera AI!
+  - **Ngã tư Đèn Đỏ / Đèn Vàng:** Giữ phanh dừng đúng vạch ăn +180 điểm gương mẫu; vượt đèn vàng/đỏ bị trừ điểm nặng!
+  - **Camera AI Phạt Nguội & Chốt CSGT:** Quá tốc độ hoặc vi phạm sẽ ăn flash 4K hoặc bị CSGT thổi còi dừng xe lập biên bản!
+  - **Va chạm Anh Xăm Trổ đi SH:** Bị chặn xe với câu phốt huyền thoại *"Mày biết bố mày là ai không?!"* — bấm Space liên tục xin lỗi đại ca để thoát kịp chấm công!
+  - **Plus:** Ninja Lead xi-nhan trái rẽ phải, Shipper xem map, Boss Chó Vàng chạy ngang đường, Xe Buýt #19 & độ khó tăng theo cấp số nhân!
 - **Combo Sống Sót Buổi Sáng:** Nhặt **Cà Phê Sữa Đá** để hồi Độ Tỉnh Táo và nạp **Nitro Phin** bứt tốc xuyên kẹt xe; ăn **Bánh Mì Nóng** nhận thêm Giáp; thực hiện các pha **Lách Gắt** ăn combo x4!
 - **Gara 4 Dòng Xe & 8 Thành Tựu:** Mở khóa Wave Chiến, Vision Thanh Lịch, Cub 50 Huyền Thoại và Winner X Đua KPI hoàn toàn miễn phí bằng Xu kiếm trong game.
 - **Song Ngữ Việt – Anh (`VI / EN`) & Không Quảng Cáo:** Hoạt động 100% offline, không nạp tiền, không thu thập dữ liệu theo dõi.
@@ -60,7 +65,7 @@ Hit snooze one too many times? It is already 08:05 AM and the office punch clock
   - **08:30 Office Sprint:** Race 2.5 km across 4 dynamic stages — from narrow alleys to peak gridlock, sudden tropical rainstorms, and the final dash to the office check-in gate.
   - **Endless Traffic Jam:** Push your reflexes to the limit for high scores and Coffee Coins.
   - **Christmas Shift (Dec 25):** Special festive holiday commute with twinkling street lights, light snow, and witty commuter captions.
-- **Lively Rush-Hour Obstacles:** Weave past City Bus #19, predict wild turn-signal scooters (with clear visual warning arrows), dodge flooded potholes, cargo tricycles, and red-light barricades.
+- **Authentic Vietnamese Rush-Hour Comedy (v1.1.0 — Exponential Difficulty):** Sidewalk-riding penalties, interactive Red/Yellow traffic-light intersections (+180 Model Stop bonus vs. fines), 4K AI Speed Cameras, Traffic Police pull-overs, the Tattooed SH Biker comedy standoff, wild turn-signal scooters, phone-glancing delivery riders, street dogs, and exponentially escalating rush-hour chaos!
 - **Morning Power-Ups & Near-Miss Combos:** Collect **Vietnamese Iced Milk Coffee** to restore Alertness and charge **Phin Nitro** boost, grab **Crispy Banh Mi** for extra shields, honk with Spacebar, and skim traffic for x4 Near-Miss combos!
 - **Unlockable Bike Garage & 8 Achievements:** Earn free in-game Coffee Coins to unlock 4 iconic commuter motorbikes with unique handling stats.
 - **Instant Bilingual UI (VI / EN) & Flexible Controls:** Play smoothly with Keyboard (`WASD` / Arrow Keys + `Space`) or Mouse/Touch drag.

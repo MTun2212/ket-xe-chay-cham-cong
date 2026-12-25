@@ -30,10 +30,11 @@ t.start()
 scenes = [
     ("01_menu_vi.png", "?lang=vi&demo=menu"),
     ("02_rush_gameplay_vi.png", "?lang=vi&demo=story"),
-    ("03_rain_downpour_vi.png", "?lang=vi&demo=rain"),
-    ("04_noel_mode_vi.png", "?lang=vi&demo=noel"),
-    ("05_checkin_win_vi.png", "?lang=vi&demo=win"),
-    ("06_gameplay_en.png", "?lang=en&demo=story"),
+    ("03_rain_camera_dog_vi.png", "?lang=vi&demo=rain"),
+    ("04_anh_xam_tro_vi.png", "?lang=vi&demo=tattoo"),
+    ("05_noel_mode_vi.png", "?lang=vi&demo=noel"),
+    ("06_checkin_ticket_vi.png", "?lang=vi&demo=win"),
+    ("07_gameplay_en.png", "?lang=en&demo=story"),
 ]
 
 tmp_profile = tempfile.mkdtemp(prefix="ketxe_shot_")

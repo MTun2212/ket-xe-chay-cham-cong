@@ -7,10 +7,19 @@
 - **Size:** ~1.0 MB (Native C# x64 WebView2 host + 100% offline Canvas 2D & procedural Web Audio API)
 - **Privacy:** 100% Offline, Zero Telemetry, Zero Ads, Zero In-App Purchases ([Privacy Policy](https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html))
 
-## ✨ Tính năng chính
-- **3 chế độ chơi:** *Chạy Chấm Công 08:30* (4 chặng 2.5 km có mưa rào bất chợt), *Kẹt Xe Vô Tận*, và chế độ đặc biệt *Sáng Noel Vẫn Đi Làm (25/12)*.
-- **Điều khiển linh hoạt:** Bàn phím (`←/→/↑/↓` hoặc `A/D/W/S`, `Space` bấm còi / bật Nitro Phin, `P`/`Esc` tạm dừng, `F11` toàn màn hình) hoặc kéo chuột / chạm cảm ứng trực tiếp.
-- **Gara 4 dòng xe & 8 thành tựu:** Wave Chiến, Vision Thanh Lịch, Cub 50 Huyền Thoại, Winner X Đua KPI — mở khóa hoàn toàn miễn phí bằng Xu Cà Phê kiếm trong game.
+## ✨ Tính năng chính (v1.1.0 — Nghị Định 168 & Độ Khó Cấp Số Nhân)
+- **3 chế độ chơi:** *Chạy Chấm Công 08:30* (4 chặng 2.5 km), *Kẹt Xe Vô Tận (Cấp Số Nhân)*, và *Sáng Noel Vẫn Đi Làm (25/12)*.
+- **6+ kịch bản hài hước chuẩn giao thông Việt Nam (đều trừ điểm nếu vi phạm):**
+  1. **Leo vỉa hè** (chạy lên lề né kẹt xe → người đi bộ la ó, trừ điểm liên tục & ăn Camera AI).
+  2. **Vượt đèn đỏ** (trừ -450đ + ước tính phạt Nghị định 168; dừng đúng vạch ăn +180đ gương mẫu).
+  3. **Vượt đèn vàng** (trừ -220đ + dồn toa phanh gấp).
+  4. **Bị phạt nguội** (Camera AI 4K chớp flash `TÁCH!` khi quá tốc độ 50 km/h, leo lề hoặc vượt đèn).
+  5. **Bị CSGT thổi còi bắt dừng xe, lập biên bản** (bấm `Space` ký biên bản để chạy tiếp).
+  6. **Va chạm Anh Xăm Trổ đi SH** — dừng xe với câu phốt huyền thoại *"Mày biết bố mày là ai không?!"* (nhấn `Space` liên tục xin lỗi đại ca!).
+  7. **Đặc sản bổ sung:** Ninja Lead xi-nhan trái rẽ phải, Shipper vừa chạy vừa xem map, Boss Chó Vàng chạy ngang đường & Xe Buýt #19!
+- **Độ khó tăng theo cấp số nhân** (`x1.0 → x2.8 → x5.0+` hiển thị trực tiếp trên HUD).
+- **Điều khiển linh hoạt:** Bàn phím (`←/→/↑/↓` hoặc `A/D/W/S`, `Space` bấm còi / bật Nitro Phin / xin lỗi, `P`/`Esc` tạm dừng, `F11` toàn màn hình) hoặc kéo chuột / cảm ứng.
+- **Gara 4 dòng xe & 10 thành tựu:** Wave Chiến, Vision Thanh Lịch, Cub 50 Huyền Thoại, Winner X Đua KPI — mở khóa hoàn toàn miễn phí bằng Xu Cà Phê.
 - **Song ngữ tức thì (`VI / EN`)** & âm thanh tổng hợp 100% offline.
 
 ## 🛠️ Build & Đóng gói Microsoft Store MSIX
