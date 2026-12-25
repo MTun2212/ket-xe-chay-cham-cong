@@ -25,8 +25,12 @@ namespace KetXeChayChamCong
 
     public sealed class GameForm : Form
     {
+        private const string PrivacyUrl = "https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html";
+        private const string BuyMeACoffeeUrl = "https://buymeacoffee.com/mtun2212";
+
         private readonly WebView2 _webView;
         private readonly string _webDir;
+        private readonly string _dataRootDir;
         private readonly string _userDataDir;
         private readonly bool _debugMode;
         private bool _isFullscreen;
@@ -40,7 +44,8 @@ namespace KetXeChayChamCong
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             _webDir = Path.Combine(exeDir, "web");
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            _userDataDir = Path.Combine(localAppData, "KetXeChayChamCong", "WebView2Data");
+            _dataRootDir = Path.Combine(localAppData, "KetXeChayChamCong");
+            _userDataDir = Path.Combine(_dataRootDir, "WebView2Data");
 
             Text = "Kẹt Xe Chạy Chấm Công";
             BackColor = Color.FromArgb(14, 17, 29);
@@ -74,10 +79,7 @@ namespace KetXeChayChamCong
                 int useDark = 1;
                 NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
             }
-            catch
-            {
-                // Ignored on older Windows builds
-            }
+            catch { }
         }
 
         private void OnFormKeyDown(object sender, KeyEventArgs e)
@@ -112,6 +114,22 @@ namespace KetXeChayChamCong
             }
         }
 
+        private static void OpenExternalUrl(string url)
+        {
+            try
+            {
+                if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = url,
+                        UseShellExecute = true
+                    });
+                }
+            }
+            catch { }
+        }
+
         private async Task InitializeWebViewAsync()
         {
             try
@@ -142,6 +160,12 @@ namespace KetXeChayChamCong
                 core.Settings.AreBrowserAcceleratorKeysEnabled = _debugMode;
                 core.Settings.IsSwipeNavigationEnabled = false;
                 core.Settings.IsPinchZoomEnabled = false;
+
+                // Provide the real resolved local data path cleanly (no raw %LOCALAPPDATA% placeholder!)
+                string escapedPath = _dataRootDir.Replace("\\", "\\\\").Replace("\"", "\\\"");
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "window.__LOCAL_DATA_PATH__ = \"" + escapedPath + "\";"
+                );
 
                 core.SetVirtualHostNameToFolderMapping(
                     "game.local",
@@ -177,26 +201,31 @@ namespace KetXeChayChamCong
                     }
                     else if (msg == "openPrivacyUrl")
                     {
-                        try
+                        OpenExternalUrl(PrivacyUrl);
+                    }
+                    else if (msg == "openCoffeeUrl")
+                    {
+                        OpenExternalUrl(BuyMeACoffeeUrl);
+                    }
+                    else if (msg.StartsWith("openExternal:", StringComparison.Ordinal))
+                    {
+                        string target = msg.Substring("openExternal:".Length);
+                        if (target.StartsWith("https://buymeacoffee.com/", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("https://mtun2212.github.io/", StringComparison.OrdinalIgnoreCase) ||
+                            target.StartsWith("https://github.com/MTun2212/", StringComparison.OrdinalIgnoreCase))
                         {
-                            Process.Start(new ProcessStartInfo
-                            {
-                                FileName = "https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html",
-                                UseShellExecute = true
-                            });
+                            OpenExternalUrl(target);
                         }
-                        catch { }
                     }
                     else if (msg == "openDataFolder")
                     {
                         try
                         {
-                            string rootDir = Path.GetDirectoryName(_userDataDir);
-                            if (Directory.Exists(rootDir))
+                            if (Directory.Exists(_dataRootDir))
                             {
                                 Process.Start(new ProcessStartInfo
                                 {
-                                    FileName = rootDir,
+                                    FileName = _dataRootDir,
                                     UseShellExecute = true
                                 });
                             }

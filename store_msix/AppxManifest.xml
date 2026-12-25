@@ -14,7 +14,7 @@
   <Identity
     Name="TunsStudio.KetXeChayChamCong"
     Publisher="CN=85205427-8857-4A82-A2F9-BEF585C809EE"
-    Version="1.1.0.0"
+    Version="1.2.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

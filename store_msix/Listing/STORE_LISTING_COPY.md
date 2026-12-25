@@ -1,4 +1,4 @@
-# Microsoft Store Partner Center — Store Listing Copy (Kẹt Xe Chạy Chấm Công v1.1.0)
+# Microsoft Store Partner Center — Store Listing Copy (Kẹt Xe Chạy Chấm Công v1.2.0)
 
 Sao chép trực tiếp nội dung dưới đây vào **Microsoft Partner Center → Store listings (Tiếng Việt & English)**.
 
@@ -39,7 +39,8 @@ Lỡ bấm "thêm 5 phút nữa" sáng nay và giờ đã 08:05? **Kẹt Xe Ch�
   - **Plus:** Ninja Lead xi-nhan trái rẽ phải, Shipper xem map, Boss Chó Vàng chạy ngang đường, Xe Buýt #19 & độ khó tăng theo cấp số nhân!
 - **Combo Sống Sót Buổi Sáng:** Nhặt **Cà Phê Sữa Đá** để hồi Độ Tỉnh Táo và nạp **Nitro Phin** bứt tốc xuyên kẹt xe; ăn **Bánh Mì Nóng** nhận thêm Giáp; thực hiện các pha **Lách Gắt** ăn combo x4!
 - **Gara 4 Dòng Xe & 8 Thành Tựu:** Mở khóa Wave Chiến, Vision Thanh Lịch, Cub 50 Huyền Thoại và Winner X Đua KPI hoàn toàn miễn phí bằng Xu kiếm trong game.
-- **Song Ngữ Việt – Anh (`VI / EN`) & Không Quảng Cáo:** Hoạt động 100% offline, không nạp tiền, không thu thập dữ liệu theo dõi.
+- **Nhạc Nền Vui Nhộn & Âm Thanh Phố Hà Nội Sống Động (v1.2.0):** Nhạc nền arcade giai điệu ngũ cung tươi vui kết hợp tiếng còi xe máy "bíp bíp", còi hơi xe buýt, còi giục đèn đỏ đặc sản Hà Nội và tiếng xe lướt qua âm thanh nổi (tắt/bật riêng nhạc và tiếng phố).
+- **Song Ngữ Việt – Anh (`VI / EN`) & Không Quảng Cáo:** Hoạt động 100% offline, không nạp tiền, không thu thập dữ liệu theo dõi. Có nút tự nguyện *Buy Me a Coffee* cho người chơi muốn mời tác giả ly cà phê.
 
 ### Từ khóa tìm kiếm (Tối đa 7)
 1. `kẹt xe`

@@ -28,6 +28,8 @@
     return {
       lang: "vi",
       muted: false,
+      musicEnabled: true,
+      trafficEnabled: true,
       coins: 0,
       bestScore: 0,
       onTimeCount: 0,
@@ -78,6 +80,7 @@
   const achievementsOverlay = document.getElementById("achievementsOverlay");
   const howtoOverlay = document.getElementById("howtoOverlay");
   const privacyOverlay = document.getElementById("privacyOverlay");
+  const coffeeOverlay = document.getElementById("coffeeOverlay");
 
   const hudClock = document.getElementById("hudClock");
   const clockCard = document.getElementById("clockCard");
@@ -176,6 +179,8 @@
     spawnTimer: 0,
     itemTimer: 0,
     eventTimer: 0, // spawns intersections, speed cameras, CSGT checkpoints, dog crossings
+    hanoiHornTimer: 1.8, // ambient Hanoi traffic horns scheduler
+    brakeSoundCooldown: 0,
     urgentNotified: false,
     nearMissCount: 0,
     coffeesRun: 0,
@@ -392,6 +397,8 @@
     game.spawnTimer = 0.65;
     game.itemTimer = 1.6;
     game.eventTimer = 5.2;
+    game.hanoiHornTimer = 1.4;
+    game.brakeSoundCooldown = 0;
     game.urgentNotified = false;
     game.nearMissCount = 0;
     game.coffeesRun = 0;
@@ -432,6 +439,8 @@
     hudDeadline.textContent = mode === "endless" ? t().hudEndlessSub : t().hudDeadline;
 
     showTicker(mode === "noel" ? t().tickers.noelStart : t().tickers.start, 4.6);
+    window.soundEngine.setMusicEnabled(save.musicEnabled);
+    window.soundEngine.setTrafficEnabled(save.trafficEnabled);
     window.soundEngine.setMuted(save.muted);
     window.soundEngine.startLoops();
     updateHud();
@@ -693,9 +702,33 @@
 
     game.time += dt;
     if (game.hornCooldown > 0) game.hornCooldown -= dt;
+    if (game.brakeSoundCooldown > 0) game.brakeSoundCooldown -= dt;
     if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 24);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (game.recentViolationTimer > 0) game.recentViolationTimer = Math.max(0, game.recentViolationTimer - dt);
+
+    // Subtle brake squeak when hard-braking from speed!
+    if (keys.down && game.speed > 280 && game.brakeSoundCooldown <= 0) {
+      game.brakeSoundCooldown = 1.6;
+      window.soundEngine.playBrakeSqueak();
+    }
+
+    // Authentic Hanoi Rush-Hour ambient street horns (stereo-panned to live traffic!)
+    game.hanoiHornTimer -= dt;
+    if (game.hanoiHornTimer <= 0) {
+      const nextBase = Math.max(1.05, 2.75 / (1 + 0.35 * (D - 1)));
+      game.hanoiHornTimer = nextBase * (0.65 + Math.random() * 0.75);
+      const vehicles = game.obstacles.filter((o) => o.type !== "pothole" && o.type !== "dog" && o.y > -40 && o.y < H);
+      if (vehicles.length > 0) {
+        const v = vehicles[Math.floor(Math.random() * vehicles.length)];
+        const pan = Math.max(-0.8, Math.min(0.8, ((v.x - road.left) / road.width) * 2 - 1));
+        if (v.type === "bus") window.soundEngine.playBusAirHorn(pan, 0.7);
+        else if (v.type === "sedan" || v.type === "bagac") window.soundEngine.playCarHorn(pan, 0.6);
+        else window.soundEngine.playHanoiScooterHorn(pan, 0.65);
+      } else {
+        window.soundEngine.playHanoiScooterHorn((Math.random() - 0.5) * 1.4, 0.45);
+      }
+    }
 
     if (game.tickerTimer > 0) {
       game.tickerTimer -= dt;
@@ -874,10 +907,14 @@
         else { inter.phase = "green"; inter.timer = 3.2; }
       }
 
-      // Check clean brake/wait right before the stop line!
+      // Check clean brake/wait right before the stop line + Hanoi impatient red-light honking!
       const distBeforeLine = p.y - (inter.y + 10);
       if (!inter.resolved && (inter.phase === "red" || inter.phase === "yellow") && distBeforeLine > 10 && distBeforeLine < 115 && game.speed < 140) {
         inter.stoppedCleanly = true;
+      }
+      if (!inter.chorusPlayed && inter.phase === "red" && inter.timer < 0.85 && inter.y > 40 && inter.y < H - 80) {
+        inter.chorusPlayed = true;
+        window.soundEngine.playRedLightChorus();
       }
 
       // Player crosses stop line (inter.y + 8)
@@ -1087,9 +1124,14 @@
           game.alertness = Math.min(100, game.alertness + 4);
           game.coinsRun += Math.round(2 * spec.coinMul);
           window.soundEngine.playNearMiss(game.combo);
+          const pan = Math.max(-0.8, Math.min(0.8, (o.x - p.x) / 140));
+          window.soundEngine.playPassingWhoosh(pan, o.type === "bus" || o.type === "bagac");
           const phrases = t().popups.nearmiss;
           spawnPopup(p.x, p.y - 48, `${phrases[Math.floor(Math.random() * phrases.length)]} +${pts}`, "#fde047", 1.02);
           spawnParticles(p.x + (o.x > p.x ? 16 : -16), p.y, "#fef08a", 8, 120);
+        } else if (dx < hitW + 140 && (o.type === "bus" || o.type === "sedan" || o.type === "tattoo")) {
+          const pan = Math.max(-0.8, Math.min(0.8, (o.x - p.x) / 220));
+          window.soundEngine.playPassingWhoosh(pan, o.type === "bus");
         }
       }
 
@@ -1167,7 +1209,7 @@
       }
     }
 
-    window.soundEngine.updateAmbient(Math.min(1, (game.speed - 220) / 520), game.rainIntensity, game.nitroActive);
+    window.soundEngine.updateAmbient(Math.min(1, (game.speed - 220) / 520), game.rainIntensity, game.nitroActive, D);
     updateHud();
   }
 
@@ -1484,8 +1526,13 @@
 
   // ===== UI HELPERS =====
   function hideAllOverlays() {
-    [menuOverlay, pauseOverlay, resultOverlay, garageOverlay, achievementsOverlay, howtoOverlay, privacyOverlay]
+    [menuOverlay, pauseOverlay, resultOverlay, garageOverlay, achievementsOverlay, howtoOverlay, privacyOverlay, coffeeOverlay]
       .forEach((el) => el.classList.add("hidden"));
+  }
+
+  function getFriendlyLocalPath() {
+    if (window.__LOCAL_DATA_PATH__) return window.__LOCAL_DATA_PATH__;
+    return "AppData\\Local\\KetXeChayChamCong";
   }
 
   function applyTranslations() {
@@ -1497,6 +1544,10 @@
         else el.textContent = dict[key];
       }
     });
+    const pathEl = document.getElementById("localPathDisplay");
+    if (pathEl) pathEl.textContent = getFriendlyLocalPath();
+    const coffeePreview = document.getElementById("coffeeUrlPreview");
+    if (coffeePreview && window.GAME_CONFIG) coffeePreview.textContent = window.GAME_CONFIG.buyMeACoffeeUrl;
     document.getElementById("btnLang").textContent = save.lang === "vi" ? "🌐 VI → EN" : "🌐 EN → VI";
     updateSoundButtons();
     refreshMenuStats();
@@ -1505,8 +1556,10 @@
   }
 
   function updateSoundButtons() {
-    const label = save.muted ? t().soundOff : t().soundOn;
-    document.getElementById("btnMenuSound").innerHTML = `${save.muted ? "🔇" : "🔊"} <span>${label}</span>`;
+    const mBtn = document.getElementById("btnMenuMusic");
+    const tBtn = document.getElementById("btnMenuTraffic");
+    if (mBtn) mBtn.innerHTML = `${save.musicEnabled ? "🎵" : "🔇"} <span>${save.musicEnabled ? t().musicOn : t().musicOff}</span>`;
+    if (tBtn) tBtn.innerHTML = `${save.trafficEnabled ? "📣" : "🔇"} <span>${save.trafficEnabled ? t().trafficOn : t().trafficOff}</span>`;
     document.getElementById("btnMute").textContent = save.muted ? "🔇" : "🔊";
   }
 
@@ -1638,8 +1691,42 @@
     persistSave();
     updateSoundButtons();
   }
-  document.getElementById("btnMenuSound").addEventListener("click", toggleMute);
+  document.getElementById("btnMenuMusic").addEventListener("click", () => {
+    save.musicEnabled = !save.musicEnabled;
+    window.soundEngine.setMusicEnabled(save.musicEnabled);
+    persistSave();
+    updateSoundButtons();
+  });
+  document.getElementById("btnMenuTraffic").addEventListener("click", () => {
+    save.trafficEnabled = !save.trafficEnabled;
+    window.soundEngine.setTrafficEnabled(save.trafficEnabled);
+    if (save.trafficEnabled) window.soundEngine.playHanoiScooterHorn(0, 0.7);
+    persistSave();
+    updateSoundButtons();
+  });
   document.getElementById("btnMute").addEventListener("click", toggleMute);
+
+  // Buy Me a Coffee modal actions
+  function openCoffeeModal() {
+    coffeeOverlay.classList.remove("hidden");
+  }
+  document.getElementById("btnBuyCoffee").addEventListener("click", openCoffeeModal);
+  document.getElementById("btnResultCoffee").addEventListener("click", openCoffeeModal);
+  document.getElementById("btnOpenCoffeePage").addEventListener("click", () => {
+    const url = (window.GAME_CONFIG && window.GAME_CONFIG.buyMeACoffeeUrl) || "https://buymeacoffee.com/mtun2212";
+    if (!postHostMessage("openExternal:" + url)) {
+      window.open(url, "_blank");
+    }
+  });
+  document.getElementById("btnCopyCoffeeLink").addEventListener("click", () => {
+    const url = (window.GAME_CONFIG && window.GAME_CONFIG.buyMeACoffeeUrl) || "https://buymeacoffee.com/mtun2212";
+    const btn = document.getElementById("btnCopyCoffeeLink");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    btn.textContent = t().coffeeCopied;
+    setTimeout(() => { btn.textContent = t().coffeeCopyBtn; }, 2000);
+  });
   document.getElementById("btnFullscreen").addEventListener("click", () => {
     if (!postHostMessage("toggleFullscreen")) {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1710,6 +1797,16 @@
     }
     const demo = params.get("demo");
     if (!demo) return;
+
+    if (demo === "privacy") {
+      privacyOverlay.classList.remove("hidden");
+      return;
+    }
+
+    if (demo === "coffee") {
+      coffeeOverlay.classList.remove("hidden");
+      return;
+    }
 
     if (demo === "menu") {
       save.coins = 215;

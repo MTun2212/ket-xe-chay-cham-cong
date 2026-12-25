@@ -7,7 +7,7 @@
 - **Size:** ~1.0 MB (Native C# x64 WebView2 host + 100% offline Canvas 2D & procedural Web Audio API)
 - **Privacy:** 100% Offline, Zero Telemetry, Zero Ads, Zero In-App Purchases ([Privacy Policy](https://mtun2212.github.io/ket-xe-chay-cham-cong/privacy.html))
 
-## ✨ Tính năng chính (v1.1.0 — Nghị Định 168 & Độ Khó Cấp Số Nhân)
+## ✨ Tính năng chính (v1.2.0 — Phố Hà Nội Sôi Động, Nghị Định 168 & Buy Me a Coffee)
 - **3 chế độ chơi:** *Chạy Chấm Công 08:30* (4 chặng 2.5 km), *Kẹt Xe Vô Tận (Cấp Số Nhân)*, và *Sáng Noel Vẫn Đi Làm (25/12)*.
 - **6+ kịch bản hài hước chuẩn giao thông Việt Nam (đều trừ điểm nếu vi phạm):**
   1. **Leo vỉa hè** (chạy lên lề né kẹt xe → người đi bộ la ó, trừ điểm liên tục & ăn Camera AI).
@@ -20,6 +20,8 @@
 - **Độ khó tăng theo cấp số nhân** (`x1.0 → x2.8 → x5.0+` hiển thị trực tiếp trên HUD).
 - **Điều khiển linh hoạt:** Bàn phím (`←/→/↑/↓` hoặc `A/D/W/S`, `Space` bấm còi / bật Nitro Phin / xin lỗi, `P`/`Esc` tạm dừng, `F11` toàn màn hình) hoặc kéo chuột / cảm ứng.
 - **Gara 4 dòng xe & 10 thành tựu:** Wave Chiến, Vision Thanh Lịch, Cub 50 Huyền Thoại, Winner X Đua KPI — mở khóa hoàn toàn miễn phí bằng Xu Cà Phê.
+- **Nhạc nền vui nhộn & Âm thanh phố Hà Nội:** Nhạc nền 4 nhạc cụ giai điệu ngũ cung vui tươi kết hợp tiếng còi xe máy, còi hơi xe buýt, còi giục đèn đỏ & hiệu ứng xe lướt qua âm thanh nổi 100% offline (có nút bật/tắt riêng *Nhạc vui* & *Phố Hà Nội*).
+- **Ủng hộ tác giả (Buy Me a Coffee):** Nút tự nguyện mời cà phê (100% không khóa tính năng hay bán vật phẩm).
 - **Song ngữ tức thì (`VI / EN`)** & âm thanh tổng hợp 100% offline.
 
 ## 🛠️ Build & Đóng gói Microsoft Store MSIX

@@ -98,10 +98,12 @@
     <!-- MAIN MENU OVERLAY -->
     <section id="menuOverlay" class="overlay">
       <div class="topbar-floating">
-        <div class="studio-pill">Tun's Studio • v1.1.0 • 100% Offline</div>
+        <div class="studio-pill">Tun's Studio • v1.2.0 • 100% Offline</div>
         <div class="topbar-controls">
+          <button class="pill-btn coffee-pill-btn" id="btnBuyCoffee">☕ <span data-i18n="coffeeBtn">Buy Me a Coffee</span></button>
           <button class="pill-btn" id="btnLang">VI / EN</button>
-          <button class="pill-btn" id="btnMenuSound">🔊 <span data-i18n="soundOn">Âm thanh: Bật</span></button>
+          <button class="pill-btn" id="btnMenuMusic">🎵 <span data-i18n="musicOn">Nhạc vui: Bật</span></button>
+          <button class="pill-btn" id="btnMenuTraffic">📣 <span data-i18n="trafficOn">Phố Hà Nội: Bật</span></button>
           <button class="pill-btn" id="btnFullscreen" title="F11">⛶ <span data-i18n="fullscreen">Toàn màn hình</span></button>
           <button class="pill-btn" id="btnPrivacy">🔒 <span data-i18n="privacyBtn">Quyền riêng tư</span></button>
         </div>
@@ -239,9 +241,10 @@
         <div class="result-ticket" id="resultTicket"></div>
         <div class="result-unlock hidden" id="resultUnlock"></div>
 
-        <div class="modal-btn-row">
+        <div class="modal-btn-row wrap-row">
           <button class="primary-btn" id="btnPlayAgain" data-i18n="btnPlayAgain">▶ Chạy Thêm Chuyến Nữa</button>
           <button class="sec-btn" id="btnResultGarage">🛵 <span data-i18n="garageBtn">Gara Xe</span></button>
+          <button class="coffee-btn" id="btnResultCoffee">☕ <span data-i18n="coffeeBtn">Buy Me a Coffee</span></button>
           <button class="sec-btn" id="btnResultMenu" data-i18n="btnMenu">🏠 Màn Hình Chính</button>
         </div>
       </div>
@@ -317,9 +320,9 @@
           <button class="close-btn" data-close="privacyOverlay">✕</button>
         </div>
         <div class="howto-body">
-          <p data-i18n="privP1"><strong>Kẹt Xe Chạy Chấm Công v1.1.0</strong> do <strong>Tun's Studio</strong> phát triển — 100% miễn phí, không quảng cáo, không nạp tiền trong ứng dụng, không yêu cầu tài khoản.</p>
+          <p data-i18n="privP1"><strong>Kẹt Xe Chạy Chấm Công v1.2.0</strong> do <strong>Tun's Studio</strong> phát triển — 100% miễn phí, không quảng cáo, không nạp tiền trong ứng dụng, không yêu cầu tài khoản.</p>
           <p data-i18n="privP2"><strong>Hoạt động Offline 100% &amp; Zero Telemetry:</strong> Trò chơi không thu thập thông tin cá nhân, không theo dõi hành vi, không kết nối máy chủ bên ngoài.</p>
-          <p data-i18n="privP3"><strong>Dữ liệu lưu cục bộ:</strong> Điểm cao, Xu Cà Phê, xe đã mở khóa và thành tựu chỉ được lưu trên máy của bạn trong thư mục người dùng Windows (<code>%LOCALAPPDATA%\KetXeChayChamCong\</code>).</p>
+          <p data-i18n="privP3"><strong>Dữ liệu lưu cục bộ:</strong> Điểm cao, Xu Cà Phê, xe đã mở khóa và thành tựu chỉ được lưu trên máy của bạn tại thư mục <code class="path-pill" id="localPathDisplay">AppData\Local\KetXeChayChamCong</code>.</p>
           <p class="small-muted">Third-party notice: Uses Microsoft Edge WebView2 Runtime SDK (BSD-style license). Audio &amp; artwork generated natively offline.</p>
         </div>
         <div class="modal-btn-row wrap-row">
@@ -329,8 +332,32 @@
         </div>
       </div>
     </section>
+
+    <!-- BUY ME A COFFEE MODAL (VOLUNTARY TIP, 100% STORE POLICY COMPLIANT) -->
+    <section id="coffeeOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card coffee-modal">
+        <div class="modal-header">
+          <div>
+            <h2 data-i18n="coffeeTitle">Mời Tác Giả Ly Cà Phê Sữa Đá ☕</h2>
+            <p class="modal-sub" data-i18n="coffeeSub">Ủng hộ Tun's Studio có thêm năng lượng làm thêm nhiều game Việt Nam vui nhộn, gọn nhẹ &amp; miễn phí!</p>
+          </div>
+          <button class="close-btn" data-close="coffeeOverlay">✕</button>
+        </div>
+        <div class="coffee-hero-box">
+          <div class="coffee-cup-badge">☕🛵</div>
+          <p data-i18n="coffeeBody">Nếu sáng nay bạn đã có tiếng cười sảng khoái khi lách Ninja Lead, né chốt CSGT hay chạm trán Anh Xăm Trổ đi SH, bạn có thể mời tác giả một ly cà phê qua <strong>Buy Me a Coffee</strong> nhé!</p>
+          <div class="coffee-link-preview mono" id="coffeeUrlPreview">https://buymeacoffee.com/mtun2212</div>
+          <div class="coffee-safe-note" data-i18n="coffeeSafe">✅ Hoàn toàn tự nguyện — Trò chơi miễn phí 100%, không khóa tính năng hay bán vật phẩm trong game.</div>
+        </div>
+        <div class="modal-btn-row wrap-row">
+          <button class="coffee-btn big" id="btnOpenCoffeePage" data-i18n="coffeeOpenBtn">☕ Mở trang Buy Me a Coffee</button>
+          <button class="sec-btn" id="btnCopyCoffeeLink" data-i18n="coffeeCopyBtn">📋 Sao chép link ủng hộ</button>
+        </div>
+      </div>
+    </section>
   </div>
 
+  <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/sprites.js"></script>
