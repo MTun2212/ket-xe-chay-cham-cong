@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kẹt Xe Chạy Chấm Công</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="Kẹt Xe Chạy Chấm Công Game Canvas"></canvas>
+
+    <!-- IN-GAME HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="hud-card clock-card" id="clockCard">
+          <span class="hud-label" data-i18n="hudClock">GIỜ HIỆN TẠI</span>
+          <span class="hud-value mono" id="hudClock">08:05</span>
+          <span class="hud-sub" id="hudDeadline" data-i18n="hudDeadline">Hạn 08:30</span>
+        </div>
+        <div class="hud-card hearts-card">
+          <span class="hud-label" data-i18n="hudLives">GIÁP BÁNH MÌ</span>
+          <div class="hearts-row" id="hudHearts"></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="progress-wrap" id="storyProgressWrap">
+          <div class="progress-head">
+            <span id="hudStageName">Chặng 1 • Ngõ Hẻm Ra Phố</span>
+            <span class="mono" id="hudDistance">0.0 / 2.5 km</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="hudProgressFill"></div>
+            <div class="progress-bike" id="hudProgressBike">🛵</div>
+          </div>
+        </div>
+        <div class="ticker hidden" id="newsTicker"></div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-card meters-card">
+          <div class="meter-row">
+            <span class="meter-tag" title="Độ tỉnh táo">☕ <span data-i18n="hudAlert">Tỉnh táo</span></span>
+            <div class="mini-bar"><div class="mini-fill alert-fill" id="alertFill"></div></div>
+          </div>
+          <div class="meter-row">
+            <span class="meter-tag" title="Nitro Cà phê">⚡ <span data-i18n="hudNitro">Nitro Phin</span></span>
+            <div class="mini-bar"><div class="mini-fill nitro-fill" id="nitroFill"></div></div>
+          </div>
+        </div>
+        <div class="hud-card score-card">
+          <span class="hud-label" data-i18n="hudScore">ĐIỂM / XU</span>
+          <div class="score-line">
+            <span class="hud-value mono" id="hudScore">0</span>
+            <span class="combo-badge hidden" id="hudCombo">x1</span>
+          </div>
+          <span class="hud-sub coin-sub">🪙 <span id="hudCoins">0</span></span>
+        </div>
+        <div class="hud-actions">
+          <button class="icon-btn" id="btnMute" title="Âm thanh / Sound" aria-label="Toggle Sound">🔊</button>
+          <button class="icon-btn" id="btnPause" title="Tạm dừng (P / Esc)" aria-label="Pause">⏸</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- BOTTOM ACTION HINT BAR (IN-GAME) -->
+    <div id="controlsHint" class="controls-hint hidden">
+      <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> <em data-i18n="hintSteer">Lách xe</em></span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd> <em data-i18n="hintSpeed">Ga / Phanh</em></span>
+      <span><kbd>SPACE</kbd> <em id="hintSpaceLabel" data-i18n="hintHorn">Bấm còi / Nitro</em></span>
+      <span><kbd>P</kbd> <em data-i18n="hintPause">Tạm dừng</em></span>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <section id="menuOverlay" class="overlay">
+      <div class="topbar-floating">
+        <div class="studio-pill">Tun's Studio • v1.0.0 • 100% Offline</div>
+        <div class="topbar-controls">
+          <button class="pill-btn" id="btnLang">VI / EN</button>
+          <button class="pill-btn" id="btnMenuSound">🔊 <span data-i18n="soundOn">Âm thanh: Bật</span></button>
+          <button class="pill-btn" id="btnFullscreen" title="F11">⛶ <span data-i18n="fullscreen">Toàn màn hình</span></button>
+          <button class="pill-btn" id="btnPrivacy">🔒 <span data-i18n="privacyBtn">Quyền riêng tư</span></button>
+        </div>
+      </div>
+
+      <div class="menu-shell">
+        <div class="hero-col">
+          <div class="morning-chip">
+            <span class="pulse-dot"></span>
+            <span data-i18n="heroBadge">08:05 SÁNG • CÒN 25 PHÚT KHÓA MÁY CHẤM CÔNG!</span>
+          </div>
+          <h1 class="game-title">
+            <span class="title-top" data-i18n="titleTop">KẸT XE</span>
+            <span class="title-main" data-i18n="titleMain">CHẠY CHẤM CÔNG</span>
+          </h1>
+          <p class="hero-desc" data-i18n="heroDesc">
+            Lỡ bấm "thêm 5 phút nữa"? Vặn ga lách xe buýt, đọc vị Ninja Lead xi-nhan trái rẽ phải, né ổ gà ngập nước, chụp ly cà phê sữa đá &amp; bánh mì nóng để quẹt vân tay kịp 08:30!
+          </p>
+
+          <div class="mode-grid">
+            <button class="mode-card primary" data-mode="story">
+              <div class="mode-icon">⏱️</div>
+              <div class="mode-body">
+                <div class="mode-name" data-i18n="modeStoryName">Chạy Chấm Công 08:30</div>
+                <div class="mode-sub" data-i18n="modeStoryDesc">4 chặng 2.5 km • Mưa rào bất chợt • Quẹt vân tay kịp giờ!</div>
+              </div>
+              <span class="mode-go">▶</span>
+            </button>
+
+            <button class="mode-card" data-mode="endless">
+              <div class="mode-icon">🔥</div>
+              <div class="mode-body">
+                <div class="mode-name" data-i18n="modeEndlessName">Kẹt Xe Vô Tận</div>
+                <div class="mode-sub" data-i18n="modeEndlessDesc">Đua điểm cao vô hạn • Tốc độ tăng liên tục • Cày xu mở khóa xe</div>
+              </div>
+              <span class="mode-go">▶</span>
+            </button>
+
+            <button class="mode-card festive" data-mode="noel">
+              <div class="mode-icon">🎄</div>
+              <div class="mode-body">
+                <div class="mode-name" data-i18n="modeNoelName">Sáng Noel Vẫn Đi Làm (25/12)</div>
+                <div class="mode-sub" data-i18n="modeNoelDesc">Chế độ đặc biệt: Phố đèn Giáng Sinh, tuyết bay, sếp vẫn gọi họp!</div>
+              </div>
+              <span class="mode-go">▶</span>
+            </button>
+          </div>
+
+          <div class="menu-footer-btns">
+            <button class="sec-btn" id="btnOpenGarage">🛵 <span data-i18n="garageBtn">Gara Xe</span> (<span id="menuBikeName">Wave Chiến</span>)</button>
+            <button class="sec-btn" id="btnOpenAchievements">🏆 <span data-i18n="achieveBtn">Thành Tựu</span> (<span id="menuAchCount">0/8</span>)</button>
+            <button class="sec-btn" id="btnOpenHowTo">❓ <span data-i18n="howtoBtn">Hướng Dẫn</span></button>
+          </div>
+        </div>
+
+        <aside class="stats-col">
+          <div class="stat-panel">
+            <div class="wallet-row">
+              <span data-i18n="walletLabel">Xu Cà Phê của bạn</span>
+              <strong class="coin-big">🪙 <span id="menuCoins">0</span></strong>
+            </div>
+            <div class="stat-mini-grid">
+              <div class="stat-tile">
+                <span data-i18n="statBestScore">Điểm cao nhất</span>
+                <strong class="mono" id="menuBestScore">0</strong>
+              </div>
+              <div class="stat-tile">
+                <span data-i18n="statOnTime">Lần chấm đúng giờ</span>
+                <strong class="mono" id="menuOnTimeCount">0</strong>
+              </div>
+              <div class="stat-tile">
+                <span data-i18n="statBestTime">Kỷ lục chấm công</span>
+                <strong class="mono" id="menuBestTime">--:--</strong>
+              </div>
+              <div class="stat-tile">
+                <span data-i18n="statNearMiss">Pha lách gắt</span>
+                <strong class="mono" id="menuNearMissTotal">0</strong>
+              </div>
+            </div>
+
+            <div class="legend-box">
+              <div class="legend-title" data-i18n="legendTitle">Cẩm nang sống sót sáng nay</div>
+              <ul class="legend-list">
+                <li><span>☕</span><span data-i18n="legCoffee"><strong>Cà Phê Sữa Đá:</strong> Hồi Tỉnh Táo + nạp Nitro Phin (nhấn Space bứt tốc!).</span></li>
+                <li><span>🥖</span><span data-i18n="legBanhMi"><strong>Bánh Mì Nóng:</strong> Hồi +1 Giáp đỡ va quẹt.</span></li>
+                <li><span>🛵</span><span data-i18n="legNinja"><strong>Ninja Lead:</strong> Xi-nhan bên nào hay tạt hướng ngược lại — canh mũi tên cảnh báo!</span></li>
+                <li><span>🚌</span><span data-i18n="legBus"><strong>Xe Buýt &amp; Ổ Gà:</strong> Lách sát sạt để ăn điểm <em>Lách Gắt</em> + combo x4!</span></li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- PAUSE MODAL -->
+    <section id="pauseOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card compact">
+        <h2 data-i18n="pauseTitle">Tạm Dừng Giữa Ngã Tư</h2>
+        <p class="modal-sub" data-i18n="pauseSub">Tranh thủ thở một nhịp trước khi vặn ga tiếp!</p>
+        <div class="modal-btn-stack">
+          <button class="primary-btn" id="btnResume" data-i18n="btnResume">▶ Tiếp Tục Chạy</button>
+          <button class="sec-btn" id="btnRestartFromPause" data-i18n="btnRestart">↻ Chạy Lại Từ Đầu</button>
+          <button class="sec-btn" id="btnQuitToMenu" data-i18n="btnMenu">🏠 Về Màn Hình Chính</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULT (VICTORY / GAME OVER) MODAL -->
+    <section id="resultOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card result-card">
+        <div class="result-badge" id="resultBadge">RANK S</div>
+        <div class="result-icon" id="resultIcon">🎉</div>
+        <h2 id="resultTitle">CHẤM CÔNG ĐÚNG GIỜ!</h2>
+        <p class="result-quote" id="resultQuote">"08:28:15 — Vừa kịp quẹt vân tay, sếp gật gù!"</p>
+
+        <div class="result-grid">
+          <div class="res-box">
+            <span data-i18n="resScore">Tổng Điểm</span>
+            <strong class="mono" id="resScore">0</strong>
+          </div>
+          <div class="res-box">
+            <span data-i18n="resClock">Giờ Chấm Công</span>
+            <strong class="mono" id="resClock">08:28</strong>
+          </div>
+          <div class="res-box">
+            <span data-i18n="resNearMiss">Pha Lách Gắt</span>
+            <strong class="mono" id="resNearMiss">0</strong>
+          </div>
+          <div class="res-box highlight">
+            <span data-i18n="resCoinsEarned">Xu Cà Phê Kiếm Được</span>
+            <strong class="mono" id="resCoinsEarned">+0</strong>
+          </div>
+        </div>
+
+        <div class="result-unlock hidden" id="resultUnlock"></div>
+
+        <div class="modal-btn-row">
+          <button class="primary-btn" id="btnPlayAgain" data-i18n="btnPlayAgain">▶ Chạy Thêm Chuyến Nữa</button>
+          <button class="sec-btn" id="btnResultGarage">🛵 <span data-i18n="garageBtn">Gara Xe</span></button>
+          <button class="sec-btn" id="btnResultMenu" data-i18n="btnMenu">🏠 Màn Hình Chính</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GARAGE MODAL -->
+    <section id="garageOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card wide-card">
+        <div class="modal-header">
+          <div>
+            <h2>🛵 <span data-i18n="garageTitle">Gara Xe Đi Làm</span></h2>
+            <p class="modal-sub" data-i18n="garageSub">Mở khóa xe bằng Xu Cà Phê kiếm trong game (100% miễn phí, không nạp tiền).</p>
+          </div>
+          <div class="modal-head-right">
+            <span class="coin-pill">🪙 <span id="garageCoins">0</span></span>
+            <button class="close-btn" data-close="garageOverlay">✕</button>
+          </div>
+        </div>
+        <div class="garage-grid" id="garageGrid"></div>
+      </div>
+    </section>
+
+    <!-- ACHIEVEMENTS MODAL -->
+    <section id="achievementsOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card wide-card">
+        <div class="modal-header">
+          <div>
+            <h2>🏆 <span data-i18n="achTitle">Bảng Thành Tựu Dân Văn Phòng</span></h2>
+            <p class="modal-sub" data-i18n="achSub">Hoàn thành các thử thách sáng sớm để nhận thưởng Xu Cà Phê.</p>
+          </div>
+          <button class="close-btn" data-close="achievementsOverlay">✕</button>
+        </div>
+        <div class="ach-grid" id="achGrid"></div>
+      </div>
+    </section>
+
+    <!-- HOW TO PLAY MODAL -->
+    <section id="howtoOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>❓ <span data-i18n="howtoTitle">Hướng Dẫn Chơi Nhanh</span></h2>
+          <button class="close-btn" data-close="howtoOverlay">✕</button>
+        </div>
+        <div class="howto-body">
+          <div class="howto-item">
+            <strong>🎮 <span data-i18n="htCtrlTitle">Điều khiển (Bàn phím hoặc Chuột/Cảm ứng)</span></strong>
+            <p data-i18n="htCtrlDesc">Dùng phím mũi tên hoặc A/D/W/S để đánh lái, vặn ga và phanh. Hoặc kéo trực tiếp chuột/ngón tay trên đường để lách xe mượt mà.</p>
+          </div>
+          <div class="howto-item">
+            <strong>📣 <span data-i18n="htHornTitle">Còi xe &amp; Nitro Phin (Phím Space)</span></strong>
+            <p data-i18n="htHornDesc">Nhấn Space để bấm còi "Bíp Bíp!" cảnh báo xe trước. Khi thanh Nitro Phin đầy 100%, nhấn Space để bật chế độ Bứt Tốc Bất Tử xuyên qua kẹt xe!</p>
+          </div>
+          <div class="howto-item">
+            <strong>☕ <span data-i18n="htAlertTitle">Đừng để ngủ gật giữa đường!</span></strong>
+            <p data-i18n="htAlertDesc">Độ Tỉnh Táo giảm dần theo thời gian và khi dẫm ổ gà. Ăn Cà Phê Sữa Đá và thực hiện pha Lách Gắt sát xe khác để luôn tỉnh táo.</p>
+          </div>
+          <div class="howto-item">
+            <strong>⏱️ <span data-i18n="htWinTitle">Mục tiêu chấm công 08:30</span></strong>
+            <p data-i18n="htWinDesc">Hoàn thành đủ 2.5 km trước khi đồng hồ điểm 08:30 để không bị trừ lương chuyên cần. Đi càng nhanh càng ăn điểm cao!</p>
+          </div>
+        </div>
+        <div class="modal-btn-row">
+          <button class="primary-btn" data-close="howtoOverlay" data-i18n="btnGotIt">Đã Hiểu, Ra Đường Thôi!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRIVACY & ABOUT MODAL (STORE COMPLIANCE) -->
+    <section id="privacyOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>🔒 <span data-i18n="privTitle">Quyền Riêng Tư &amp; Dữ Liệu Cục Bộ</span></h2>
+          <button class="close-btn" data-close="privacyOverlay">✕</button>
+        </div>
+        <div class="howto-body">
+          <p data-i18n="privP1"><strong>Kẹt Xe Chạy Chấm Công v1.0.0</strong> do <strong>Tun's Studio</strong> phát triển — 100% miễn phí, không quảng cáo, không nạp tiền trong ứng dụng, không yêu cầu tài khoản.</p>
+          <p data-i18n="privP2"><strong>Hoạt động Offline 100% &amp; Zero Telemetry:</strong> Trò chơi không thu thập thông tin cá nhân, không theo dõi hành vi, không kết nối máy chủ bên ngoài.</p>
+          <p data-i18n="privP3"><strong>Dữ liệu lưu cục bộ:</strong> Điểm cao, Xu Cà Phê, xe đã mở khóa và thành tựu chỉ được lưu trên máy của bạn trong thư mục người dùng Windows (<code>%LOCALAPPDATA%\KetXeChayChamCong\</code>).</p>
+          <p class="small-muted">Third-party notice: Uses Microsoft Edge WebView2 Runtime SDK (BSD-style license). Audio &amp; artwork generated natively offline.</p>
+        </div>
+        <div class="modal-btn-row wrap-row">
+          <button class="sec-btn" id="btnOpenPrivacyWeb" data-i18n="btnPrivacyWeb">🌐 Mở trang Chính sách</button>
+          <button class="sec-btn" id="btnOpenDataDir" data-i18n="btnDataDir">📁 Mở thư mục dữ liệu</button>
+          <button class="danger-btn" id="btnResetData" data-i18n="btnResetData">🗑️ Xóa dữ liệu lưu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

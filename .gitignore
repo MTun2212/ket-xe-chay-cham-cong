@@ -1,0 +1,14 @@
+# Build & packaging outputs
+release/
+vendor/
+store_msix/App/
+*.msix
+*.appx
+*.cer
+*.pfx
+*.log
+.vs/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

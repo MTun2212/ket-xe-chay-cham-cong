@@ -1,0 +1,14 @@
+THIRD-PARTY SOFTWARE NOTICES — Kẹt Xe Chạy Chấm Công v1.0.0
+================================================================
+
+1. Microsoft Edge WebView2 SDK (1.0.2903.40)
+   Copyright (C) Microsoft Corporation. All rights reserved.
+   Licensed under the Microsoft Edge WebView2 BSD-style license:
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the copyright notice,
+   conditions, and disclaimer are retained.
+
+2. Artwork, Sprites, UI & Audio
+   All 2D vector graphics, icon assets, and procedural Web Audio API sound
+   effects are original works created for Kẹt Xe Chạy Chấm Công by Tun's Studio
+   and operate 100% locally offline with zero external assets or fonts.
